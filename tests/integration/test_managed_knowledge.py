@@ -203,19 +203,37 @@ async def test_ambiguous_legacy_filenames_are_not_silently_merged():
 
 
 @pytest.mark.asyncio
-async def test_seed_queues_only_missing_files_and_respects_archive(tmp_path):
+async def test_seed_adds_missing_refreshes_own_changes_and_never_overrides_admin(tmp_path):
     from homespace_ai.knowledge.ingestion.cli_import import seed_missing_knowledge
 
     name = f"seed-{uuid.uuid4().hex[:8]}"
-    (tmp_path / f"{name}-a.md").write_text(markdown(document_id=f"{name}-a"), encoding="utf-8")
-    (tmp_path / f"{name}-b.md").write_text(markdown(document_id=f"{name}-b"), encoding="utf-8")
+    a, b = tmp_path / f"{name}-a.md", tmp_path / f"{name}-b.md"
+    a.write_text(markdown(document_id=f"{name}-a"), encoding="utf-8")
+    b.write_text(markdown(document_id=f"{name}-b"), encoding="utf-8")
     (tmp_path / "README.md").write_text("guide", encoding="utf-8")
 
-    assert await seed_missing_knowledge(tmp_path) == 2
-    assert await seed_missing_knowledge(tmp_path) == 0  # restart: nothing new, no extra version
+    async def versions(filename):
+        async with async_session_maker() as session:
+            doc = await DocumentRepository(session).get_by_filename(filename)
+            return doc, [v.version_number for v in doc.versions]
 
+    assert await seed_missing_knowledge(tmp_path) == 2
+    assert await seed_missing_knowledge(tmp_path) == 0  # restart, same files: no new version
+
+    a.write_text(markdown(body="Nội dung mới", document_id=f"{name}-a"), encoding="utf-8")
+    assert await seed_missing_knowledge(tmp_path) == 1  # changed seed file refreshes its own document
+    assert (await versions(a.name))[1] == [2, 1]
+
+    doc_b, _ = await versions(b.name)
     async with async_session_maker() as session:
-        doc = await DocumentRepository(session).get_by_filename(f"{name}-a.md")
-        assert [v.version_number for v in doc.versions] == [1]
-        await DocumentUseCases(session, get_settings()).archive_document(doc.document_id)
-    assert await seed_missing_knowledge(tmp_path) == 0  # admin archive is kept, not re-seeded
+        await DocumentUseCases(session, get_settings()).update_content(
+            doc_b.document_id, markdown(body="Admin sửa", document_id=f"{name}-b"), str(doc_b.versions[0].id))
+    b.write_text(markdown(body="Seed đổi", document_id=f"{name}-b"), encoding="utf-8")
+    assert await seed_missing_knowledge(tmp_path) == 0  # admin edit wins over bundled file
+    assert (await versions(b.name))[1] == [2, 1]
+
+    doc_a, _ = await versions(a.name)
+    async with async_session_maker() as session:
+        await DocumentUseCases(session, get_settings()).archive_document(doc_a.document_id)
+    a.write_text(markdown(body="Lại đổi", document_id=f"{name}-a"), encoding="utf-8")
+    assert await seed_missing_knowledge(tmp_path) == 0  # archived stays archived

@@ -60,7 +60,7 @@ SEED_DIR = Path(__file__).resolve().parent.parent / "seed"
 
 
 async def seed_missing_knowledge(seed_dir: Path = SEED_DIR) -> int:
-    """Queue bundled seed files whose filename has no document yet; admin edits/archives are never touched."""
+    """Queue bundled seed files that are missing or changed; documents an admin edited or archived are never touched."""
     settings = get_settings()
     queued = 0
     for f in sorted(seed_dir.glob("*.md")):
@@ -69,7 +69,7 @@ async def seed_missing_knowledge(seed_dir: Path = SEED_DIR) -> int:
         try:
             async with async_session_maker() as session:
                 result = await DocumentUseCases(session=session, settings=settings).upload_document(
-                    filename=f.name, content=f.read_bytes(), created_by="system-seed", only_if_missing=True,
+                    filename=f.name, content=f.read_bytes(), created_by="system-seed", seed=True,
                 )
             if result:
                 queued += 1

@@ -51,7 +51,7 @@ class DocumentUseCases:
         created_by: str | None = None,
         expected_version_id: str | None = None,
         target_document_id: str | None = None,
-        only_if_missing: bool = False,
+        seed: bool = False,
     ) -> UploadResult | None:
         filename_key = normalize_filename(filename)
         if filename_key == "readme.md":
@@ -66,8 +66,7 @@ class DocumentUseCases:
         await self.session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:filename, 0))"),
                                    {"filename": "filename:" + filename_key})
         doc = await self.doc_repo.get_by_filename(filename_key)
-        if only_if_missing and doc:
-            # Startup seed: any existing row (even ARCHIVED by an admin) means "keep the admin's choice".
+        if seed and doc and not self._seed_may_replace(doc, parsed.content_hash):
             await self.session.rollback()
             return None
         if target_document_id and (not doc or doc.document_id != target_document_id):
@@ -96,6 +95,8 @@ class DocumentUseCases:
             doc.status = "APPROVED"
             doc.updated_at = datetime.now(timezone.utc)
         metadata = {**parsed.metadata, "document_id": doc.document_id, "version": str(version_number)}
+        if seed:
+            metadata["seed"] = "1"
         ver = await self.doc_repo.create_version(
             document_id=doc.document_id,
             version=str(version_number),
@@ -123,6 +124,16 @@ class DocumentUseCases:
             job_id=str(job.id),
             source_filename=filename_key,
         )
+
+    @staticmethod
+    def _seed_may_replace(doc: Any, content_hash: str) -> bool:
+        """Startup seed only refreshes documents it still owns: never archived ones or ones an admin edited."""
+        if doc.status == "ARCHIVED" or not doc.versions:
+            return False
+        latest = doc.versions[0]
+        seed_owned = (latest.metadata_snapshot or {}).get("seed") == "1" or (
+            (doc.created_by or "").startswith("system-") and len(doc.versions) == 1)
+        return seed_owned and latest.content_hash != content_hash
 
     async def get_content(self, document_id: str) -> dict[str, Any]:
         doc = await self.doc_repo.get_by_document_id(document_id)
