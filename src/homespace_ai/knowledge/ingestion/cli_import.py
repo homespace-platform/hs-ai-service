@@ -60,7 +60,7 @@ SEED_DIR = Path(__file__).resolve().parent.parent / "seed"
 
 
 async def seed_missing_knowledge(seed_dir: Path = SEED_DIR) -> int:
-    """Queue bundled seed files that are missing or changed; documents an admin edited or archived are never touched."""
+    """Queue bundled seed files that are missing or changed since the seed last applied them; archived docs are skipped."""
     settings = get_settings()
     queued = 0
     for f in sorted(seed_dir.glob("*.md")):

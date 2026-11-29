@@ -43,6 +43,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     await conversation_repository.ping()
     async with httpx.AsyncClient(timeout=5.0) as eureka_http:
         registration = EurekaRegistration(settings, eureka_http)
+        application.state.eureka = registration
         application.state.eureka_registered = await registration.register()
         heartbeat_task = asyncio.create_task(registration.heartbeat_loop())
         application.state.gateway_client = GatewayApiClient(
@@ -125,5 +126,5 @@ async def readiness() -> dict[str, str]:
     return {
         "status": "READY",
         "service": settings.app_name,
-        "eureka": "UP" if app.state.eureka_registered else "DEGRADED",
+        "eureka": "UP" if getattr(getattr(app.state, "eureka", None), "registered", False) else "DEGRADED",
     }

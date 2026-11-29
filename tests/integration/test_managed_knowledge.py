@@ -203,7 +203,7 @@ async def test_ambiguous_legacy_filenames_are_not_silently_merged():
 
 
 @pytest.mark.asyncio
-async def test_seed_adds_missing_refreshes_own_changes_and_never_overrides_admin(tmp_path):
+async def test_seed_adds_missing_and_repo_changes_overwrite_but_unchanged_files_keep_admin_edits(tmp_path):
     from homespace_ai.knowledge.ingestion.cli_import import seed_missing_knowledge
 
     name = f"seed-{uuid.uuid4().hex[:8]}"
@@ -228,9 +228,12 @@ async def test_seed_adds_missing_refreshes_own_changes_and_never_overrides_admin
     async with async_session_maker() as session:
         await DocumentUseCases(session, get_settings()).update_content(
             doc_b.document_id, markdown(body="Admin sửa", document_id=f"{name}-b"), str(doc_b.versions[0].id))
-    b.write_text(markdown(body="Seed đổi", document_id=f"{name}-b"), encoding="utf-8")
-    assert await seed_missing_knowledge(tmp_path) == 0  # admin edit wins over bundled file
+    assert await seed_missing_knowledge(tmp_path) == 0  # restart with unchanged repo file keeps the admin edit
     assert (await versions(b.name))[1] == [2, 1]
+    b.write_text(markdown(body="Seed đổi", document_id=f"{name}-b"), encoding="utf-8")
+    assert await seed_missing_knowledge(tmp_path) == 1  # changed repo file overwrites the admin edit
+    assert (await versions(b.name))[1] == [3, 2, 1]
+    assert await seed_missing_knowledge(tmp_path) == 0
 
     doc_a, _ = await versions(a.name)
     async with async_session_maker() as session:

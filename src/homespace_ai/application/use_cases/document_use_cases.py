@@ -127,13 +127,17 @@ class DocumentUseCases:
 
     @staticmethod
     def _seed_may_replace(doc: Any, content_hash: str) -> bool:
-        """Startup seed only refreshes documents it still owns: never archived ones or ones an admin edited."""
+        """The repo file wins only when it changed since the seed last applied it; archived docs stay archived.
+
+        Admin edits survive restarts while the repo file is unchanged, and are overwritten when it changes.
+        """
         if doc.status == "ARCHIVED" or not doc.versions:
             return False
-        latest = doc.versions[0]
-        seed_owned = (latest.metadata_snapshot or {}).get("seed") == "1" or (
-            (doc.created_by or "").startswith("system-") and len(doc.versions) == 1)
-        return seed_owned and latest.content_hash != content_hash
+        seeded = [v for v in doc.versions if (v.metadata_snapshot or {}).get("seed") == "1"]
+        if not seeded and (doc.created_by or "").startswith("system-"):
+            seeded = [doc.versions[-1]]  # first version written by an older seed/bootstrap without the marker
+        reference = seeded[0] if seeded else doc.versions[0]
+        return reference.content_hash != content_hash
 
     async def get_content(self, document_id: str) -> dict[str, Any]:
         doc = await self.doc_repo.get_by_document_id(document_id)

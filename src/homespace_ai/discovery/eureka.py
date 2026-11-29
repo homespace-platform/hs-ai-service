@@ -49,6 +49,7 @@ class EurekaRegistration:
         eureka = urlparse(str(settings.eureka_client_service_url))
         self._eureka_root = f"{eureka.scheme}://{eureka.netloc}{eureka.path.rstrip('/')}"
         self._registration_url = f"{self._eureka_root}/apps/{self.service_name}"
+        self.registered = False  # Live state for readiness; heartbeats re-register after Eureka restarts.
 
     async def register(self) -> bool:
         payload = {
@@ -84,9 +85,11 @@ class EurekaRegistration:
                 service=self.service_name,
                 instance_id=self.instance_id,
             )
+            self.registered = True
             return True
         except httpx.HTTPError as error:
             logger.warning("eureka_registration_failed", error=str(error))
+            self.registered = False
             return False
 
     async def heartbeat(self) -> bool:
@@ -96,9 +99,11 @@ class EurekaRegistration:
             if response.status_code == 404:
                 return await self.register()
             response.raise_for_status()
+            self.registered = True
             return True
         except httpx.HTTPError as error:
             logger.warning("eureka_heartbeat_failed", error=str(error))
+            self.registered = False
             return False
 
     async def deregister(self) -> None:
