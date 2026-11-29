@@ -7,6 +7,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from homespace_ai.clients.generative import BaseGenerativeClient, GenerationUnavailableError
+from homespace_ai.application.vietnamese_text import fold_text
 from homespace_ai.core.config import Settings
 from homespace_ai.knowledge.ingestion.embedder import BaseEmbeddingAdapter
 from homespace_ai.repositories.chunk_repo import ChunkRepository
@@ -64,6 +65,22 @@ PLATFORM_TERMS = (
     "yêu cầu thuê", "hóa đơn", "hoá đơn", "hợp đồng", "tiền cọc",
     "thanh toán", "đăng nhập", "tài khoản", "kiểm duyệt", "rag",
 )
+
+
+def _leaf(path: str | None) -> str:
+    return (path or "").split(" > ")[-1].strip()
+
+
+def question_chips(paths: list[str], answered: list[str | None], question: str, limit: int = 3) -> list[str]:
+    """Pick short question headings other than the section(s) just answered or the user's own question."""
+    skip = {fold_text(_leaf(a)).strip(" .?!") for a in answered} | {fold_text(question).strip(" .?!")}
+    picked: list[str] = []
+    for path in paths:
+        heading = _leaf(path)
+        if (heading.endswith("?") and len(heading) <= 90 and fold_text(heading).strip(" .?!") not in skip
+                and heading not in picked):
+            picked.append(heading)
+    return picked[:limit]
 
 
 class AskUseCases:
@@ -204,12 +221,24 @@ class AskUseCases:
 
             final_status = "NO_EVIDENCE" if is_no_evidence else "ANSWERED"
             final_citations = [] if is_no_evidence else verified_citations
+            chips: list[str] = []
+            if not is_no_evidence:
+                # One indexed query, no model call: question-style headings of the main document.
+                main_doc = (final_citations or context_chunks)[0]
+                main_doc = main_doc.get("documentId") or main_doc.get("document_id")
+                try:
+                    paths = await self.chunk_repo.active_heading_paths(main_doc, allowed_visibilities, locale)
+                except Exception as error:  # chips are optional; never fail an answer for them
+                    logger.warn("followup_headings_failed", error=str(error), request_id=req_id)
+                    paths = []
+                chips = question_chips(paths, [c.get("heading") or c.get("heading_path") for c in (final_citations or context_chunks[:1])], question)
 
             return AskResult(
                 answer=answer_text,
                 status=final_status,
                 citations=final_citations,
                 request_id=req_id,
+                suggested_questions=chips,
             )
         except GenerationUnavailableError as e:
             logger.warn("generation_unavailable", error=str(e), request_id=req_id)

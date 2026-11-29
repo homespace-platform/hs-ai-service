@@ -219,11 +219,11 @@ def suggested_questions(state: dict | None, *, has_results=False, has_boundary=F
         if "LOCATION" in missing:
             result.append("Tôi chưa biết nên chọn khu vực nào, bạn tư vấn giúp được không?")
         if "BUDGET" in missing:
-            result.append("Tôi cần dự trù những khoản nào ngoài tiền thuê?")
+            result.append("Ngân sách khoảng 3 triệu/tháng")
         if "CATEGORY" in missing:
-            result.append("Phòng trọ, căn hộ và nhà nguyên căn phù hợp với nhu cầu nào?")
+            result.append("Tôi muốn thuê phòng trọ")
         if "OCCUPANTS" in missing:
-            result.append("Tôi nên chọn diện tích phòng thế nào cho số người ở?")
+            result.append("Tôi ở 1 người")
         return result[:4]
     if no_results:
         return ["Tôi nên cân nhắc điều chỉnh tiêu chí nào để có thêm lựa chọn?", "Có lựa chọn nào ở khu vực lân cận không?"]
@@ -232,5 +232,5 @@ def suggested_questions(state: dict | None, *, has_results=False, has_boundary=F
     result = ["Vì sao bạn ưu tiên phòng được chọn?"] if has_main else ["Trong các phòng này, tôi nên cân nhắc phòng nào?"]
     result.append("Các phòng trên có những tiện ích nào xung quanh?")
     result.append("Trong các phòng này, các khoản phí hằng tháng khác nhau thế nào?")
-    result.append("Cho tôi xem thêm các phòng phù hợp với tiêu chí hiện tại được không?")
+    result.append("Xem thêm")
     return result[:4]

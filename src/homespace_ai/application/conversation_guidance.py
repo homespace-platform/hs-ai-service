@@ -1,8 +1,40 @@
 """Action-aware follow-up questions shared by every chat domain; no extra model or HTTP calls."""
+import re
+
 from homespace_ai.application.answer_context import AnswerContext, listing_focus
 from homespace_ai.application.vietnamese_text import fold_text
 
 ERRORS = {"TOOL_UNAVAILABLE", "GENERATION_UNAVAILABLE", "LOGIN_REQUIRED", "NOT_FOUND", "OUT_OF_SCOPE", "NO_EVIDENCE"}
+# Only chips whose answer exists: each is a RAG heading or a path the matching module routes.
+STARTERS = ["Tôi muốn thuê phòng thì cần làm gì?", "Tìm phòng trọ phù hợp với ngân sách của tôi",
+            "Ký hợp đồng bằng VNPT SmartCA thế nào?"]
+CONTRACT_GUIDE = ["Hợp đồng thuê được tạo khi nào?", "Làm sao để mở hợp đồng và biết bước tiếp theo?",
+                  "Ký hợp đồng bằng VNPT SmartCA thế nào?"]
+APPOINTMENT_GUIDE = ["Làm sao để đặt lịch xem nhà?", "Vì sao tôi không đặt được lịch xem nhà?"]
+DOMAIN_GUIDE = {"CONTRACT": CONTRACT_GUIDE, "APPOINTMENT": APPOINTMENT_GUIDE}
+# The assistant only reads and explains; never offer a chip that asks it to act for the user.
+ACTION_REQUEST = re.compile(r"^(?:hay |vui long |cho toi |giup toi )?(?:dat|huy|ky|thanh toan|tra tien|chuyen khoan|duyet)\b|"
+                            r"\bgiup (?:toi|minh) (?:dat|huy|ky|thanh toan|duyet)\b")
+
+
+# "Ký hợp đồng bằng SmartCA thế nào?" starts with a verb but only asks how; it is not a request to act.
+HOW_TO = re.compile(r"the nao|nhu nao|lam sao|lam the nao|\bcach\b|o dau|khi nao")
+
+
+def _norm(text):
+    return fold_text(text or "").strip(" .?!")
+
+
+def _clean(result, chips, question, history):
+    asked = {_norm(question)}
+    asked.update(_norm(m.get("content")) for m in history[-4:] if m.get("role") == "user")
+    out = {}
+    for chip in chips:
+        chip = " ".join((chip or "").split())
+        if chip and len(chip) <= 90 and _norm(chip) not in asked and (HOW_TO.search(fold_text(chip)) or not ACTION_REQUEST.search(fold_text(chip))):
+            out.setdefault(_norm(chip), chip)
+    result.suggested_questions = list(out.values())[:4]
+    return result
 
 
 def finish(result, question, history, domain=None):
@@ -46,9 +78,12 @@ def finish(result, question, history, domain=None):
     meta = AnswerContext(domain, intent, topics, scope).metadata()
     result.answer_context = meta
     if result.status in ERRORS:
-        result.suggested_questions = (["Tôi cần đăng nhập ở đâu để xem thông tin của mình?"] if result.status == "LOGIN_REQUIRED" else
-                                      [] if result.status in {"OUT_OF_SCOPE", "NO_EVIDENCE"} else [question])
-        return result
+        if result.status in {"TOOL_UNAVAILABLE", "GENERATION_UNAVAILABLE"}:
+            result.suggested_questions = [question]  # the only retry chip: same question again
+            return result
+        chips = (["Tôi cần đăng nhập ở đâu để xem thông tin của mình?"] if result.status == "LOGIN_REQUIRED" else
+                 DOMAIN_GUIDE.get(domain, STARTERS) if result.status == "NOT_FOUND" else STARTERS)
+        return _clean(result, chips, question, history)
     recent = set()
     for m in history[-4:]:
         old = m.get("answerContext") or {}
@@ -64,9 +99,8 @@ def finish(result, question, history, domain=None):
         from homespace_ai.application import renter_guidance as guidance
         if result.status == "NEEDS_CLARIFICATION" or not scope:
             # Preserve precise clarification choices (e.g. inside vs outside amenities).
-            if not result.suggested_questions:
-                result.suggested_questions = guidance.suggested_questions(state, no_results=result.status == "NO_RESULTS")
-            return result
+            chips = result.suggested_questions or guidance.suggested_questions(state, no_results=result.status == "NO_RESULTS")
+            return _clean(result, chips, question, history)
         main = context.get("mainRecommendation")
         if intent == "PAGE_END":
             add("PAGE_BACK", "Quay lại", (state.get("pageHistory") or {}).get("index", 0) > 0)
@@ -79,7 +113,7 @@ def finish(result, question, history, domain=None):
         if intent == "NEARBY":
             add("NEARBY_TARGET", "Bạn có thể so sánh theo đúng trường hoặc nơi làm việc mình cần đến không?")
         add("policies", "Các phòng này có điều kiện sinh hoạt hoặc nội quy nào cần lưu ý?")
-        add("viewing", "Tôi muốn xem lịch có thể đi xem của phòng được gợi ý.", bool(main))
+        add("viewing", "Phòng được gợi ý nhận khách ngày nào?", bool(main))
         # Search records matchedTotal; never offer pagination merely because a scope exists.
         more = context.get("hasMore")
         if more is None:
@@ -88,14 +122,21 @@ def finish(result, question, history, domain=None):
             more = previous.get("hasMore")
             if more is not None:
                 context["hasMore"] = more
-        add("PAGE_NEXT", "Cho tôi xem thêm các phòng phù hợp với tiêu chí hiện tại được không?", more is True)
+        add("PAGE_NEXT", "Xem thêm", more is True)
         pages = (state.get("pageHistory") or {}).get("pages") or []
         add("PAGE_BACK", "Quay lại", intent != "PAGE_END" and (state.get("pageHistory") or {}).get("index", 0) > 0 and len(pages) > 1)
     elif domain == "CONTRACT":
         cards = result.contract_cards
         text = fold_text(question)
-        if len(cards) > 1:
+        if result.status == "NEEDS_CLARIFICATION" and scope:
             add("SELECT", "Tôi muốn xem chi tiết hợp đồng thứ nhất.")
+            add("EXPIRING", "Hợp đồng nào sắp hết hạn?", "het han" not in text)
+        elif not cards and not scope:
+            candidates += [("GUIDE", t) for t in CONTRACT_GUIDE]
+        if len(cards) > 1 and result.status != "NEEDS_CLARIFICATION":
+            add("SELECT", "Tôi muốn xem chi tiết hợp đồng thứ nhất.")
+            add("SIGN", "Hợp đồng nào đang chờ tôi ký?")
+            add("EXPIRING", "Hợp đồng nào sắp hết hạn?", "het han" not in text)
         if len(cards) == 1:
             card = cards[0]
             signing = card.get("status") in {"DRAFT", "PENDING_REVIEW", "LANDLORD_SIGNATURE_PENDING", "TENANT_SIGNATURE_PENDING"}
@@ -119,20 +160,14 @@ def finish(result, question, history, domain=None):
             add("RESCHEDULE", "Giờ hiện tại và giờ xin đổi của lịch này khác nhau thế nào?", bool(card.get("rescheduleRequested")) and "doi" not in text)
             add("STATUS", "Lịch hẹn này đang chờ bên nào phản hồi?", card.get("status") == "PENDING" and "phan hoi" not in text and "xac nhan chua" not in text)
             add("GUIDE", "Với trạng thái hiện tại, tôi có thể thao tác gì với lịch này?", card.get("status") in {"PENDING", "CONFIRMED"} and "thao tac" not in text)
-        add("LIST", "Tôi còn lịch xem nhà nào sắp tới?", "sap toi" not in text and intent not in {"AVAILABILITY", "VIEWING_SCHEDULE"})
+        if result.status == "NO_RESULTS" and not cards and intent not in {"AVAILABILITY", "VIEWING_SCHEDULE"}:
+            candidates += [("GUIDE", t) for t in APPOINTMENT_GUIDE]
+        else:
+            add("LIST", "Tôi còn lịch xem nhà nào sắp tới?", "sap toi" not in text and intent not in {"AVAILABILITY", "VIEWING_SCHEDULE"})
     elif domain == "RENTAL_REVIEW":
         add("REVIEW_REASONS", "Vì sao hồ sơ này được ưu tiên hơn các hồ sơ còn lại?", "vi sao" not in fold_text(question))
         add("REVIEW_COST", "Các hồ sơ này khác nhau thế nào về thời hạn thuê và khoản thanh toán?")
     elif domain == "KNOWLEDGE":
-        q = fold_text(question)
-        if "coc" in q:
-            add("SIGN_GUIDE", "Sau khi đặt cọc, tôi cần làm gì để ký hợp đồng thuê?")
-            add("PAYMENT_GUIDE", "Tôi kiểm tra trạng thái khoản thanh toán của mình ở đâu?")
-        elif "lich" in q:
-            add("APPOINTMENT_GUIDE", "Tôi theo dõi chủ nhà phản hồi lịch xem ở đâu?")
-        elif "hop dong" in q or "ky" in q:
-            add("SIGN_GUIDE", "Tôi xem hợp đồng đang áp dụng và tiến trình ký ở đâu?")
-    asked = {fold_text(question).strip(" .?!")}
-    asked.update(fold_text(m.get("content", "")).strip(" .?!") for m in history[-4:] if m.get("role") == "user")
-    result.suggested_questions = list(dict.fromkeys(text for _, text in candidates if fold_text(text).strip(" .?!") not in asked))[:4]
-    return result
+        # Question headings of the answered document are set by AskUseCases; otherwise generic starters.
+        candidates += [("KB", t) for t in (result.suggested_questions or STARTERS)]
+    return _clean(result, [text for _, text in candidates], question, history)

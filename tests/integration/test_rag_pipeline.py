@@ -119,6 +119,14 @@ async def test_full_rag_lifecycle_integration():
         assert len(ask_data["citations"]) > 0
         assert ask_data["citations"][0]["documentId"] == doc_id
 
+        # Follow-up chip source: active-version headings with the same ACL as retrieval.
+        from homespace_ai.repositories.chunk_repo import ChunkRepository
+        async with async_session_maker() as chip_session:
+            chips_repo = ChunkRepository(chip_session)
+            assert await chips_repo.active_heading_paths(doc_id, ["public"])
+            assert await chips_repo.active_heading_paths(admin_doc_id, ["public"]) == []
+            assert await chips_repo.active_heading_paths(admin_doc_id, ["public", "admin"])
+
         # A new admin-only version must not change the active public ACL until
         # activation; after activation it must be excluded for normal users.
         restricted_version = create_sample_md(

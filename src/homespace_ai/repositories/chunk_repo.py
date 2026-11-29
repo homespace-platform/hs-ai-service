@@ -95,6 +95,28 @@ class ChunkRepository:
         rows = result.all()
         return [(row[0], float(row[1])) for row in rows]
 
+    async def active_heading_paths(
+        self, document_id: str, allowed_visibilities: list[str] | None = None, locale: str | None = None,
+    ) -> list[str]:
+        """Distinct heading paths of a document's ACTIVE version, in document order; same ACL as retrieval."""
+        stmt = (
+            select(KnowledgeChunk.heading_path)
+            .join(KnowledgeDocumentVersion, KnowledgeChunk.version_id == KnowledgeDocumentVersion.id)
+            .join(KnowledgeDocument, KnowledgeDocumentVersion.document_id == KnowledgeDocument.document_id)
+            .where(
+                KnowledgeChunk.document_id == document_id,
+                KnowledgeDocument.active_version_id == KnowledgeDocumentVersion.id,
+                KnowledgeDocument.status == "APPROVED",
+                KnowledgeDocumentVersion.status == "PUBLISHED",
+                KnowledgeDocument.visibility.in_(allowed_visibilities or ["public"]),
+            )
+            .group_by(KnowledgeChunk.heading_path)
+            .order_by(func.min(KnowledgeChunk.chunk_index))
+        )
+        if locale:
+            stmt = stmt.where(KnowledgeDocument.locale == locale)
+        return [row[0] for row in (await self.session.execute(stmt)).all() if row[0]]
+
     async def search_chunks_lexical(
         self,
         query_text: str,
