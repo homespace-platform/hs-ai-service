@@ -1,0 +1,98 @@
+x-ai-runtime: &ai-runtime
+    image: ${AI_IMAGE:?}
+    pull_policy: always
+    environment:
+        APP_NAME: ${APP_NAME:?}
+        APP_ENV: ${APP_ENV:?}
+        HOST: ${HOST:?}
+        PORT: ${PORT:?}
+        LOG_LEVEL: ${LOG_LEVEL:?}
+        EUREKA_CLIENT_SERVICE_URL: ${EUREKA_CLIENT_SERVICE_URL:?}
+        EUREKA_INSTANCE_HOSTNAME: ${EUREKA_INSTANCE_HOSTNAME:?}
+        EUREKA_HEARTBEAT_INTERVAL_SECONDS: ${EUREKA_HEARTBEAT_INTERVAL_SECONDS:?}
+        GATEWAY_BASE_URL: ${GATEWAY_BASE_URL:?}
+        GATEWAY_REQUEST_TIMEOUT_SECONDS: ${GATEWAY_REQUEST_TIMEOUT_SECONDS:?}
+        GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?}
+        AI_DATABASE_URL: ${AI_DATABASE_URL:?}
+        AI_MONGODB_URI: ${AI_MONGODB_URI:?}
+        GUEST_CHAT_MAX_QUESTIONS: ${GUEST_CHAT_MAX_QUESTIONS:?}
+        GUEST_CHAT_CONTEXT_TTL_SECONDS: ${GUEST_CHAT_CONTEXT_TTL_SECONDS:?}
+        GUEST_CHAT_REQUESTS_PER_MINUTE: ${GUEST_CHAT_REQUESTS_PER_MINUTE:?}
+        GUEST_CHAT_REQUESTS_PER_DAY: ${GUEST_CHAT_REQUESTS_PER_DAY:?}
+        EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:?}
+        EMBEDDING_MODEL_REVISION: ${EMBEDDING_MODEL_REVISION:?}
+        MODEL_CACHE_DIR: ${MODEL_CACHE_DIR:?}
+        CHUNK_TARGET_TOKENS: ${CHUNK_TARGET_TOKENS:?}
+        CHUNK_OVERLAP_TOKENS: ${CHUNK_OVERLAP_TOKENS:?}
+        CHUNK_MAX_TOKENS: ${CHUNK_MAX_TOKENS:?}
+        CHUNK_CONFIG_VERSION: ${CHUNK_CONFIG_VERSION:?}
+        UPLOAD_MAX_SIZE_BYTES: ${UPLOAD_MAX_SIZE_BYTES:?}
+        RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:?}
+        RETRIEVAL_MIN_SIMILARITY: ${RETRIEVAL_MIN_SIMILARITY:?}
+        GENERATION_PROVIDER: ${GENERATION_PROVIDER:?}
+        OPENAI_API_KEY: ${OPENAI_API_KEY?}
+        OPENAI_RAG_MODEL: ${OPENAI_RAG_MODEL:?}
+        OPENAI_TOOL_MODEL: ${OPENAI_TOOL_MODEL:?}
+        OPENAI_LISTING_MODEL: ${OPENAI_LISTING_MODEL:?}
+        OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:?}
+        OPENAI_RAG_MAX_OUTPUT_TOKENS: ${OPENAI_RAG_MAX_OUTPUT_TOKENS:?}
+        OPENAI_TOOL_MAX_OUTPUT_TOKENS: ${OPENAI_TOOL_MAX_OUTPUT_TOKENS:?}
+        OPENAI_LISTING_MAX_OUTPUT_TOKENS: ${OPENAI_LISTING_MAX_OUTPUT_TOKENS:?}
+        GENERATION_TEMPERATURE: ${GENERATION_TEMPERATURE:?}
+        GENERATION_TIMEOUT_SECONDS: ${GENERATION_TIMEOUT_SECONDS:?}
+        AI_LISTING_MAX_RESULTS: ${AI_LISTING_MAX_RESULTS:?}
+        WORKER_POLL_INTERVAL_SECONDS: ${WORKER_POLL_INTERVAL_SECONDS:?}
+        WORKER_LEASE_DURATION_SECONDS: ${WORKER_LEASE_DURATION_SECONDS:?}
+        WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:?}
+    volumes:
+        - hs-ai-models:/app/models_cache
+
+services:
+    hs-ai-migrate:
+        <<: *ai-runtime
+        restart: 'no'
+        mem_limit: 384m
+        command: ['python', '-m', 'alembic', 'upgrade', 'head']
+        healthcheck:
+            disable: true
+
+    hs-ai-service:
+        <<: *ai-runtime
+        restart: unless-stopped
+        mem_limit: 1536m
+        depends_on:
+            hs-ai-migrate:
+                condition: service_completed_successfully
+        command:
+            - sh
+            - -ec
+            - 'exec python -m uvicorn homespace_ai.main:app --host "$$HOST" --port "$$PORT"'
+        healthcheck:
+            test:
+                - CMD
+                - python
+                - -c
+                - "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/health/ready', timeout=8).close()"
+            interval: 30s
+            timeout: 10s
+            retries: 5
+            start_period: 300s
+
+    hs-ai-worker:
+        <<: *ai-runtime
+        restart: unless-stopped
+        mem_limit: 1024m
+        depends_on:
+            hs-ai-service:
+                condition: service_healthy
+        command: ['python', '-m', 'homespace_ai.knowledge.ingestion.worker']
+        healthcheck:
+            disable: true
+
+volumes:
+    hs-ai-models:
+
+networks:
+    default:
+        external: true
+        name: hs-network

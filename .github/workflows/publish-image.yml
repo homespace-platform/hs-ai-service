@@ -1,0 +1,74 @@
+name: Build and publish AI Service
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.9'
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Unit tests
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: uv run --locked pytest -q tests/unit
+      - name: Check Docker Hub credentials
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo '::error::Set DOCKERHUB_USERNAME and DOCKERHUB_TOKEN in repository or organization Actions secrets.'
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: nvminh162/hs-ai-service:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Verify runtime image
+        run: |
+          seed_count=$(find src/homespace_ai/knowledge/seed -maxdepth 1 -type f -name '*.md' | wc -l)
+          docker run --rm -i -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 --entrypoint python nvminh162/hs-ai-service:${{ github.sha }} - "$seed_count" < scripts/check_container.py
+          docker run --rm --entrypoint python nvminh162/hs-ai-service:${{ github.sha }} -m alembic heads
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish verified image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: |
+          docker tag nvminh162/hs-ai-service:${{ github.sha }} nvminh162/hs-ai-service:latest
+          docker push nvminh162/hs-ai-service:${{ github.sha }}
+          docker push nvminh162/hs-ai-service:latest
