@@ -13,6 +13,7 @@ from homespace_ai.core.database import engine
 from homespace_ai.core.schema_health import ensure_schema_ready, SchemaNotReadyError
 from homespace_ai.core.logging import configure_logging
 from homespace_ai.discovery.eureka import EurekaRegistration
+from homespace_ai.knowledge.ingestion.cli_import import seed_missing_knowledge
 from homespace_ai.repositories.conversation_repo import get_conversation_repository
 
 settings = get_settings()
@@ -31,6 +32,7 @@ def preload_embedding_model() -> None:
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.eureka_registered = False
     await ensure_schema_ready(engine)
+    await seed_missing_knowledge()
     try:
         await asyncio.to_thread(preload_embedding_model)
     except Exception:

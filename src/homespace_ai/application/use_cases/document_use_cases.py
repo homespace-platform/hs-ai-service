@@ -51,7 +51,8 @@ class DocumentUseCases:
         created_by: str | None = None,
         expected_version_id: str | None = None,
         target_document_id: str | None = None,
-    ) -> UploadResult:
+        only_if_missing: bool = False,
+    ) -> UploadResult | None:
         filename_key = normalize_filename(filename)
         if filename_key == "readme.md":
             raise HTTPException(400, "README.md is a folder guide, not a knowledge document.")
@@ -65,6 +66,10 @@ class DocumentUseCases:
         await self.session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:filename, 0))"),
                                    {"filename": "filename:" + filename_key})
         doc = await self.doc_repo.get_by_filename(filename_key)
+        if only_if_missing and doc:
+            # Startup seed: any existing row (even ARCHIVED by an admin) means "keep the admin's choice".
+            await self.session.rollback()
+            return None
         if target_document_id and (not doc or doc.document_id != target_document_id):
             raise HTTPException(409, "Document filename changed; reload the editor before updating.")
         if doc and doc.status == "ARCHIVED":

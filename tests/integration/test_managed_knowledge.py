@@ -200,3 +200,22 @@ async def test_ambiguous_legacy_filenames_are_not_silently_merged():
     with pytest.raises(HTTPException) as conflict:
         await upload("legacy-duplicate.md")
     assert conflict.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_seed_queues_only_missing_files_and_respects_archive(tmp_path):
+    from homespace_ai.knowledge.ingestion.cli_import import seed_missing_knowledge
+
+    name = f"seed-{uuid.uuid4().hex[:8]}"
+    (tmp_path / f"{name}-a.md").write_text(markdown(document_id=f"{name}-a"), encoding="utf-8")
+    (tmp_path / f"{name}-b.md").write_text(markdown(document_id=f"{name}-b"), encoding="utf-8")
+    (tmp_path / "README.md").write_text("guide", encoding="utf-8")
+
+    assert await seed_missing_knowledge(tmp_path) == 2
+    assert await seed_missing_knowledge(tmp_path) == 0  # restart: nothing new, no extra version
+
+    async with async_session_maker() as session:
+        doc = await DocumentRepository(session).get_by_filename(f"{name}-a.md")
+        assert [v.version_number for v in doc.versions] == [1]
+        await DocumentUseCases(session, get_settings()).archive_document(doc.document_id)
+    assert await seed_missing_knowledge(tmp_path) == 0  # admin archive is kept, not re-seeded
