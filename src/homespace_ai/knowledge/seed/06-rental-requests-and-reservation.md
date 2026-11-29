@@ -1,59 +1,102 @@
 ---
 document_id: hs-knowledge-rental-request
-title: Yêu cầu thuê và quy trình giữ chỗ
+title: Yêu cầu thuê, giữ chỗ, đặt cọc và các bước trước khi nhận nhà
 audience: [tenant, landlord]
 visibility: public
 status: draft
-version: 0.4.1
+version: 0.5.0
 locale: vi-VN
-last_reviewed: 2026-11-03
+last_reviewed: 2026-11-29
 ---
 
-# Yêu cầu thuê và quy trình giữ chỗ
+# Yêu cầu thuê, giữ chỗ, đặt cọc và các bước trước khi nhận nhà
 
-## Gửi yêu cầu thuê
+Yêu cầu thuê là cách người thuê báo cho chủ nhà biết mình muốn thuê một tin. Chủ nhà duyệt; nếu đồng ý, phòng được giữ cho bạn và bạn chuyển khoản tiền cọc (và tiền thuê tháng đầu khi đến ngày), ký hợp đồng cọc rồi hợp đồng thuê. Tiền được chuyển trực tiếp từ tài khoản ngân hàng của bạn sang tài khoản của chủ nhà; HomeSpace không nhận, giữ hay xử lý tiền. Yêu cầu thuê chưa phải hợp đồng đã có hiệu lực. Đây là mô tả quy trình phần mềm theo hiện trạng, không phải kết luận pháp lý.
 
-Sau khi xem tin và trao đổi các điều kiện, người thuê có thể gửi yêu cầu thuê qua ứng dụng nếu tin và tài khoản đủ điều kiện. Chủ nhà xem yêu cầu rồi chấp nhận hoặc từ chối trong hệ thống. Người thuê có thể hủy yêu cầu khi trạng thái hiện tại cho phép.
+Các bước bấm chi tiết từng màn hình nằm ở tài liệu 20 ("Hướng dẫn từng bước dành cho người thuê").
 
-Yêu cầu thuê mới bắt buộc người thuê chủ động tích **Tôi đã đọc và đồng ý điều kiện giữ chỗ** trước khi gửi. Checkbox không tích sẵn; cả giao diện và API đều chặn nếu chưa đồng ý. Hệ thống lưu phiên bản điều kiện và thời điểm đồng ý. Đồng ý không có nghĩa chủ nhà tự động giữ cọc: vẫn phải đủ điều kiện vi phạm, thông báo cuối cùng, thời hạn phản hồi và đối soát. Hồ sơ cũ chưa có đồng ý không được tự gán đồng ý hoặc áp dụng hồi tố.
+## Làm sao để gửi yêu cầu thuê nhà?
 
-## Khi chủ nhà chấp nhận
+1. Mở trang chi tiết tin và bấm nút "Yêu cầu thuê nhà" ở khu "Bạn quan tâm đến căn này?". Nút chỉ dùng được khi bạn đã đăng nhập, hồ sơ đủ thông tin và đã xác minh danh tính (KYC), và tin đang nhận yêu cầu mới (xem phần lỗi thường gặp bên dưới).
+2. Hộp thoại "Gửi yêu cầu thuê nhà" ("Đăng ký quan tâm và thỏa thuận điều kiện thuê") mở ra. Ở đầu hộp thoại có khung "Điều kiện giữ chỗ" nói rõ thời gian bạn có để hoàn tất khoản giữ chỗ sau khi chủ nhà chấp thuận.
+3. Điền các mục:
+   - "Ngày bắt đầu dọn vào": chọn trên lịch, không được ở quá khứ.
+   - "Thời hạn thuê": số tháng, không được thấp hơn thời hạn tối thiểu của tin (hộp thoại ghi "Tối thiểu N tháng"); có các nút tăng giảm "Giảm 1 tháng", "Tăng 1 tháng", "+1 năm" và hệ thống hiện "Dự kiến kết thúc hợp đồng".
+   - "Số người sẽ ở thường xuyên": tối thiểu 1 và không vượt số người tối đa của tin; con số này dùng để tính tiền thuê/phí nước.
+   - "Phương tiện mang theo": số xe máy, ô tô cần chỗ; hộp thoại hiện "Còn N chỗ" hoặc "Hết chỗ" theo lịch thuê bạn chọn, và không cho chọn quá số chỗ còn.
+   - "Thông tin liên hệ của bạn": "Họ và tên" và "Số điện thoại" bắt buộc; "Địa chỉ Email (để nhận hợp đồng & thông báo)" không bắt buộc.
+   - Nếu tin cho phép thỏa thuận tiền cọc, có thêm ô "Tiền cọc đề xuất (Thỏa thuận)" với gợi ý nhanh "1 tháng", "2 tháng", "Miễn cọc (0 đ)". Mức đề xuất được gửi chủ nhà xem xét. Với tin có cọc cố định thì hộp thoại ghi rõ: "Không đặt cọc", "Cọc N tháng tiền nhà" hoặc "Cọc theo số tiền".
+   - "Lời nhắn gửi chủ nhà (tuỳ chọn)".
+4. Xem khung dự toán chi phí hiển thị ngay trong hộp thoại (tiền thuê, tiền cọc, khoản phải chuyển đợt đầu, ước tính tổng). Nếu hộp thoại báo "Chưa thể xác nhận dự toán chi phí" thì chưa gửi được; chờ hệ thống tính xong ("Đang tính toán dự toán thanh toán...") hoặc đổi ngày/số tháng/số xe.
+5. Tích ô "Tôi đã đọc và đồng ý điều kiện giữ chỗ (bắt buộc)". Ô này không được tích sẵn; nếu chưa tích, hệ thống báo "Bạn cần đồng ý điều kiện giữ chỗ trước khi gửi yêu cầu thuê." Hệ thống lưu phiên bản điều kiện và thời điểm bạn đồng ý.
+6. Bấm "Gửi yêu cầu thuê". Thông báo "Gửi yêu cầu thuê nhà thành công! Chủ nhà sẽ nhận được thông báo để xem xét." nghĩa là yêu cầu đã gửi; trạng thái là "Chờ chủ nhà duyệt". Nút trên tin đổi thành "Đã gửi yêu cầu thuê (Chờ duyệt)".
 
-Khi chủ nhà chấp nhận, tin chuyển sang giữ chỗ và mở khoản thanh toán đầu tiên. Hạn thanh toán giữ chỗ bắt đầu từ lúc chấp nhận, khác với hạn chờ chủ nhà phản hồi yêu cầu. Các yêu cầu thuê khác vẫn chờ, không tự được chấp nhận. Lịch xem nhà chưa bị hủy chỉ vì một lượt giữ chỗ ngắn hạn; khi tài sản được cho thuê chính thức, hệ thống xử lý các lịch liên quan.
+### Quy tắc khi gửi yêu cầu thuê
 
-Với hồ sơ có cọc lớn hơn 0, nếu ngày bắt đầu thuê là hôm nay, khoản chuyển đầu tiên gồm tiền cọc và tiền thuê tháng đầu. Nếu ngày bắt đầu còn ở tương lai, chỉ mở tiền cọc; khi cọc được chủ nhà xác nhận, phòng tiếp tục được giữ đến bước nhận nhà và hai bên ký hợp đồng cọc riêng, chưa tạo hợp đồng thuê. Tiền tháng đầu được mở vào ngày bắt đầu thuê; không thu lại cọc. Chỉ sau khi chủ nhà xác nhận đã nhận đủ cọc và tiền tháng đầu, hệ thống tự tạo bản nháp hợp đồng thuê; không cần nút tạo thủ công. Báo chuyển không phải xác nhận nhận tiền. Hai bên vẫn phải kiểm tra, hoàn thiện văn bản và ký; bản nháp không có nghĩa hợp đồng đã có hiệu lực. Nếu tạo bản nháp gặp lỗi mẫu hoặc dữ liệu, hệ thống giữ kết quả xác nhận tiền và thử lại; không yêu cầu khách chuyển tiền lần nữa. Có thể liên hệ hỗ trợ nếu chờ lâu.
+- Chỉ gửi được cho tin đang hiển thị công khai và chưa có người được giữ chỗ.
+- Mỗi người chỉ có một yêu cầu "Chờ duyệt" hoặc "Đã chấp thuận" cho mỗi tin tại một thời điểm.
+- Chủ nhà không gửi yêu cầu thuê cho tin của chính mình.
+- Chủ nhà thấy tên, số điện thoại, email, ngày dọn vào, thời hạn, số người ở, số xe, mức cọc và lời nhắn của bạn.
+- Chủ nhà có hạn phản hồi (mặc định 24 giờ kể từ lúc bạn gửi; thẻ yêu cầu hiện "Hạn chủ nhà phản hồi: ... (giờ Việt Nam)"). Quá hạn mà chưa phản hồi, yêu cầu tự chuyển "Hết hạn" và bạn nhận thông báo "Yêu cầu thuê hết hạn phản hồi".
+- Nhiều người có thể cùng gửi yêu cầu cho một tin; chỉ yêu cầu được chủ nhà chấp thuận mới giữ phòng.
 
-Nếu tin đăng quy định **Không đặt cọc**, hoặc cọc đã thống nhất bằng **0 đồng**, hồ sơ **bỏ qua chuyển cọc và ký hợp đồng cọc**; không có văn bản giữ chỗ 0 đồng ký thay. Nếu nhận nhà hôm nay, chỉ thanh toán tiền thuê tháng đầu. Nếu nhận nhà trong tương lai, chờ đến ngày bắt đầu thuê mới mở tiền thuê tháng đầu. Hợp đồng thuê vẫn cần chủ nhà xác nhận thực nhận đủ tiền thuê rồi hai bên ký; không dùng việc miễn cọc thay xác nhận tiền. Quy tắc dựa trên số cọc đã ghi nhận trong hồ sơ thuê, không dùng việc sửa bài đăng sau đó để tự miễn một khoản cọc đã thống nhất trước đây. Chưa biết số tiền cọc không được coi là cọc 0 đồng.
+## Làm sao để xem yêu cầu thuê tôi đã gửi?
 
-## Đề nghị nhận nhà và bắt đầu hợp đồng sớm
+Vào "Bảng điều khiển" (chọn vai trò người thuê), mục "Yêu cầu đã gửi" (đường dẫn /dashboard/rental-requests/my-requests). Trên di động: tab "Quản lý", vai trò "Người thuê", mục "Yêu cầu đã gửi". Có các tab lọc "Tất cả", "Chờ duyệt", "Đang xử lý thuê", "Đã thuê", "Bị từ chối", "Hết hạn", "Đã hủy". Mỗi thẻ cho biết trạng thái, ngày dọn vào, thời hạn, số người ở, tiền cọc, và một nút chính tùy bước hiện tại: "Thanh toán" (hoặc "Gửi lại chứng từ"), "Mở hồ sơ", "Mở hợp đồng" / "Xem hợp đồng hiệu lực"; ngoài ra có "Xem chi tiết", "Xem bài đăng", "Đề nghị bắt đầu thuê sớm" và "Hủy yêu cầu" khi được phép.
 
-Sau khi cọc đã được xác nhận hoặc hồ sơ được miễn cọc, và chưa mở tiền tháng đầu/chưa bắt đầu ký, người thuê có thể đề nghị một ngày bắt đầu sớm hơn. Chủ nhà xem ngày cũ, ngày mới và các ảnh hưởng rồi quyết định. Ngày đề nghị phải từ hôm nay, trước ngày đã thống nhất và phù hợp khả năng bàn giao/chỗ xe. Chấp nhận sẽ đổi cả ngày bắt đầu thuê, ngày kết thúc và các kỳ hóa đơn, giữ số tháng và đơn giá đã chốt. Ví dụ bắt đầu 25/10 thay cho 01/11 thì kỳ thuê tính từ 25/10; không phải ký 25/10 rồi vẫn chờ 01/11. Đề nghị bị từ chối, rút hoặc hết hạn không làm mất khoản cọc và ngày thuê cũ.
+Các trạng thái yêu cầu: "Chờ chủ nhà duyệt", "Đã chấp thuận · đang giữ phòng", "Bị từ chối" (có "Lý do từ chối"), "Hết hạn", "Đã thuê thành công", "Người thuê đã hủy", "Chủ nhà đã hủy", "Hệ thống đã hủy".
 
-## Đối soát và hủy trước khi ký
+## Khi chủ nhà chấp thuận thì chuyện gì xảy ra?
 
-Khi chưa báo chuyển hoặc nhận tiền, cả người thuê và chủ nhà có thể bấm **Hủy yêu cầu** ở danh sách hoặc chi tiết, kể cả sau khi chủ nhà đã chấp nhận. Không cần chờ hết hạn giữ chỗ. Hệ thống hủy nghĩa vụ chưa trả, giải phóng chỗ xe và trả tin đăng về trạng thái phù hợp điều kiện hiển thị. Yêu cầu còn chờ duyệt bị hủy không làm mất lượt giữ chỗ của người khác. Tiền cọc bằng 0 là miễn cọc, không phải đã chuyển tiền.
+Khi chủ nhà bấm chấp thuận:
+- Tin chuyển sang "đang giữ chỗ" cho bạn; những khách khác thấy nút "Đang giữ chỗ (Tạm khóa)". Các yêu cầu "Chờ duyệt" khác của cùng tin bị tự động từ chối (họ nhận thông báo "Yêu cầu thuê không được chọn").
+- Bạn nhận thông báo "Yêu cầu thuê đã được chấp nhận. Vui lòng mở yêu cầu để xem bước tiếp theo."
+- Khoản thanh toán đầu tiên được mở và bắt đầu đếm hạn giữ chỗ. Hạn này mặc định cấu hình khoảng 60 phút kể từ lúc chấp thuận (hồ sơ hiển thị hạn chính xác; giá trị có thể thay đổi theo cấu hình). Hạn này khác với hạn chờ chủ nhà phản hồi.
+- Quá hạn giữ chỗ mà chưa hoàn tất, yêu cầu chuyển "Hết hạn", phòng được mở lại cho khách khác và bạn nhận thông báo "Thời gian giữ chỗ đã hết". Trường hợp tiền hoặc chữ ký đang được xử lý, hệ thống không tự giải phóng phòng; mở hồ sơ để xem bước tiếp theo.
 
-Nếu đã chuyển/nhận tiền ngoài hệ thống, không dùng hủy nhanh dù chưa cập nhật chứng từ: cần báo chuyển hoặc yêu cầu đối soát. Đã báo chuyển, xác nhận tiền, chứng từ bị từ chối/tranh chấp hoặc kết quả ký chưa rõ đều chặn hủy nhanh. AI không suy ra tiền đã hoàn hay phòng đã mở chỉ từ việc người dùng nói muốn hủy; cần kiểm tra kết quả thao tác thực tế.
+Bốn bước trước khi bắt đầu thuê hiển thị thành thanh tiến trình trong hồ sơ: "Cọc giữ chỗ", "HĐ cọc" (hợp đồng cọc), "Tiền tháng đầu", "HĐ thuê" (hợp đồng thuê). Mỗi bước có trạng thái "Đã xong", "Đang ở bước này", "Sắp tới" hoặc "Không yêu cầu".
 
-Hủy có thỏa thuận cũng có thể thực hiện sau khi chủ nhà đã ký nhưng người thuê chưa ký: người thuê gửi đề nghị và chủ nhà đồng ý hoàn từng khoản thực nhận. Chữ ký một bên không bị xóa khỏi lịch sử. Nếu chữ ký người thuê đã có, hai bên đã ký đủ hoặc provider đang xử lý/chưa rõ kết quả, cần đối soát trước; không dùng hủy hồ sơ nhận nhà để bỏ qua kết quả ký.
+## Tiền cọc và tiền thuê tháng đầu phải chuyển lúc nào?
 
-Đã báo chuyển tiền khác với đã được xác nhận nhận tiền. Quá hạn xác nhận hoặc có tranh chấp thì hồ sơ cần đối soát và phòng tiếp tục được giữ; không tự mở phòng cho giao dịch mới. Nếu chưa bắt đầu ký, người thuê có thể đề nghị hủy và hoàn tiền. Chủ nhà đồng ý sau khi đối soát sẽ tạo nghĩa vụ hoàn từng khoản thực nhận. Người trả thực hiện chuyển khoản, người nhận xác nhận nhận đủ; tạo nghĩa vụ hoàn không có nghĩa tiền đã được chuyển. Không tự tịch thu cọc do quá hạn ký. Quá hạn hoàn tất ký, chủ nhà có thể mở lại hạn sau khi kiểm tra hồ sơ; thời điểm chữ ký thực tế vẫn được giữ đúng.
+- Nếu ngày bắt đầu thuê là hôm nay và cọc lớn hơn 0: khoản chuyển đầu tiên gồm tiền cọc và tiền thuê tháng đầu.
+- Nếu ngày bắt đầu còn ở tương lai: chỉ chuyển tiền cọc trước. Khi chủ nhà xác nhận đã nhận cọc, phòng tiếp tục được giữ; hai bên ký hợp đồng cọc ngay, không cần chờ đến ngày vào. Hồ sơ hiện dòng "Chờ đến ngày bắt đầu thuê"; tiền thuê tháng đầu và việc ký hợp đồng thuê mở vào ngày bắt đầu thuê, không thu lại tiền cọc.
+- Nếu tin "Không đặt cọc" hoặc cọc đã thống nhất là 0 đồng: bỏ qua chuyển cọc và hợp đồng cọc ("Không yêu cầu đặt cọc · Bỏ qua hợp đồng cọc"). Nhận nhà hôm nay thì chỉ chuyển tiền thuê tháng đầu; nhận nhà sau thì chờ đến ngày bắt đầu thuê mới mở khoản này. Chưa biết số cọc không được coi là cọc 0 đồng.
+- Sau khi chủ nhà xác nhận đã nhận đủ tiền (cọc và tiền tháng đầu), hệ thống tự tạo bản nháp hợp đồng thuê; không có nút tạo thủ công trong luồng bình thường. Nếu bản nháp chưa tạo được (lỗi mẫu hoặc dữ liệu), hệ thống giữ kết quả xác nhận tiền và tự thử lại, không yêu cầu bạn chuyển tiền lần nữa; chờ lâu thì liên hệ hỗ trợ.
+- Báo đã chuyển khoản chưa phải là chủ nhà đã nhận tiền. Chỉ khi chủ nhà bấm xác nhận đã nhận đủ thì khoản đó mới "Đã xác nhận". Nếu chủ nhà không phản hồi quá thời hạn xác nhận (mặc định 24 giờ sau khi bạn báo chuyển), hệ thống tự xác nhận khoản đó (trừ khi hồ sơ đang có khiếu nại); chủ nhà nhận cảnh báo trước khi việc này xảy ra.
 
-Người dùng cần xem kỹ số tiền, mục đích thanh toán và hướng dẫn trên màn hình trước khi chuyển khoản. Yêu cầu thuê chưa đồng nghĩa với hợp đồng đã có hiệu lực hoặc quyền sở hữu/thuê đã hoàn tất.
+Cách chuyển khoản và gửi chứng từ nằm ở tài liệu 20 (phần "Chuyển khoản và báo đã chuyển") và tài liệu 07.
 
-## Khi yêu cầu hết hạn hoặc bị hủy
+## Làm sao để nhận nhà sớm hơn ngày đã ghi?
 
-Trường hợp đã xác nhận cọc nhưng quá hạn trả tháng đầu hoặc quá hạn ký do người thuê có nhánh xử lý riêng. Chỉ áp dụng nếu người thuê đã chủ động đồng ý điều kiện giữ chỗ trước thanh toán và lỗi quá hạn thuộc người thuê. Nhánh quá hạn tháng đầu của hồ sơ mới không cần hợp đồng, vì chưa đủ tiền thì hệ thống chưa tạo bản nháp. Nhánh quá hạn ký phải có văn bản đúng phiên bản và chữ ký chủ nhà; hạn ký riêng của người thuê bắt đầu sau chữ ký SmartCA thành công của chủ nhà, không tính lúc chủ nhà còn đang chuẩn bị.
+Sau khi cọc đã được xác nhận hoặc hồ sơ được miễn cọc, và khi chưa mở tiền tháng đầu hay bắt đầu ký, người thuê có thể bấm "Đề nghị bắt đầu thuê sớm" (trên thẻ yêu cầu hoặc trong hồ sơ). Chủ nhà xem ngày cũ, ngày mới và các ảnh hưởng rồi quyết định trong thời hạn (mặc định 24 giờ). Ngày đề nghị phải từ hôm nay, trước ngày đã thống nhất và phù hợp khả năng bàn giao/chỗ xe. Chấp nhận sẽ đổi ngày bắt đầu, ngày kết thúc và các kỳ hóa đơn, giữ số tháng và đơn giá đã chốt (ví dụ bắt đầu 25/10 thay cho 01/11 thì kỳ thuê tính từ 25/10). Đề nghị bị từ chối, rút lại hoặc hết hạn không làm mất khoản cọc và ngày thuê cũ. Các thông báo liên quan: "Có yêu cầu đổi ngày bắt đầu thuê", "Đổi ngày bắt đầu thuê được chấp nhận", "Đổi ngày bắt đầu thuê bị từ chối".
 
-Chủ nhà gửi thông báo cuối cùng và mở thêm ít nhất 24 giờ để người thuê thanh toán/ký hoặc phản hồi. Không tự giữ cọc khi vừa hết hạn. Sau thời hạn, chủ nhà phải xác nhận đã thông báo và chưa bàn giao mới có thể chốt hủy, giữ 100% cọc thực nhận. Tiền thuê đã nhận phải tạo nghĩa vụ hoàn riêng; không giữ cả tiền thuê cùng cọc. Đang báo chuyển, tranh chấp, có phản hồi hoặc chưa rõ kết quả ký đều chặn giữ cọc để đối soát. Hồ sơ không có thỏa thuận giữ cọc không được áp dụng hồi tố. Tin chỉ trở lại hiển thị nếu còn đủ điều kiện đăng; lịch sử tiền/chứng từ không bị xóa.
+## Làm sao để hủy yêu cầu thuê?
 
-Đây là mô tả nghiệp vụ phần mềm, không phải kết luận pháp lý hay xác nhận một người cụ thể mất cọc. AI không thực hiện chốt giữ cọc và không suy ra kết quả từ việc im lặng; phải xem trạng thái thực tế hoặc hướng dẫn mở tiến trình nhận nhà.
+- Yêu cầu còn "Chờ duyệt": bấm "Hủy yêu cầu" ở thẻ hoặc ở "Chi tiết yêu cầu thuê". Không ảnh hưởng đến yêu cầu của người khác.
+- Đã được chấp thuận nhưng chưa có khoản chuyển nào được báo hoặc nhận: cả người thuê và chủ nhà vẫn bấm được "Hủy yêu cầu", không cần chờ hết hạn giữ chỗ. Hệ thống hủy nghĩa vụ chưa trả, giải phóng chỗ xe và đưa tin về trạng thái hiển thị phù hợp. Cọc bằng 0 là miễn cọc, không phải đã chuyển tiền.
+- Đã chuyển hoặc đã nhận tiền, hoặc đã có chứng từ bị từ chối hay kết quả ký chưa rõ: không dùng được hủy nhanh. Vào hồ sơ, tab "Hủy / kết thúc", bấm "Đề nghị hủy và hoàn tiền" (hộp thoại yêu cầu nhập "Lý do hủy" tối thiểu 10 ký tự). Chủ nhà chọn "Đồng ý hủy, hoàn tiền" hoặc "Không đồng ý hủy". Khi đồng ý, chủ nhà có nghĩa vụ chuyển khoản hoàn lại từng khoản đã nhận và bạn bấm xác nhận đã nhận tiền hoàn; việc tạo nghĩa vụ hoàn chưa có nghĩa tiền đã được chuyển.
+- Hồ sơ hiển thị quy tắc theo giai đoạn ở khung "Khi nào hủy được, và tiền xử lý thế nào": hợp đồng thuê đã ký đủ hai bên thì không hủy ở đây mà dùng chấm dứt hợp đồng; hợp đồng cọc đã ký đủ nhưng hợp đồng thuê chưa ký đủ thì hủy được nhưng tiền cọc không được hoàn, tiền thuê tháng đầu (nếu chủ nhà đã nhận) được hoàn; các trường hợp còn lại hủy được và hoàn toàn bộ khoản đã nhận.
 
-Nếu thời hạn giữ chỗ kết thúc hoặc yêu cầu bị hủy, tình trạng bất động sản và khoản tiền liên quan phải được kiểm tra bằng dữ liệu giao dịch hiện hành. AI không được dựa vào tài liệu này để khẳng định một khoản tiền đã được hoàn hay một yêu cầu cụ thể còn hiệu lực.
+AI không suy ra tiền đã hoàn hay phòng đã mở chỉ từ việc người dùng nói muốn hủy; cần xem kết quả thực tế trong hồ sơ.
 
-> Mốc giữ chỗ mặc định hiện được cấu hình khoảng 60 phút trong môi trường đã rà soát; giá trị có thể thay đổi theo cấu hình. Không trả lời một thời hạn cụ thể nếu chưa xác nhận cấu hình production.
+## Khi quá hạn thanh toán hoặc ký thì sao?
 
+Chủ nhà không tự giữ cọc ngay khi hết hạn. Nếu quá hạn thuộc về người thuê (và người thuê đã đồng ý điều kiện giữ chỗ khi gửi yêu cầu), chủ nhà phải gửi "thông báo cuối cùng" và mở thêm ít nhất 24 giờ để bạn thanh toán, ký hoặc phản hồi (nút "Phản hồi / Yêu cầu đối soát" trong hồ sơ). Chỉ sau thời hạn đó, khi chủ nhà xác nhận đã thông báo, chưa bàn giao nhà và không có tranh chấp hay khoản chuyển đang chờ xác minh, mới có thể chốt hủy hồ sơ và giữ cọc đã nhận theo điều kiện giữ chỗ; tiền thuê tháng đầu đã nhận phải được hoàn riêng. Đang báo chuyển tiền, đang tranh chấp, có phản hồi hoặc chưa rõ kết quả ký đều chặn việc giữ cọc. Hồ sơ cũ không có đồng ý điều kiện giữ chỗ không bị áp dụng hồi tố. Hạn ký hợp đồng cọc của người thuê bắt đầu tính từ lúc chủ nhà ký xong (mặc định 48 giờ); quá hạn ký, chủ nhà có thể mở lại hạn sau khi kiểm tra hồ sơ. Một số hồ sơ có thể hiển thị hạn riêng; luôn theo hạn ghi trong hồ sơ.
 
-## Bổ sung luồng hiện hành ngày 03/11/2026
+Đây là mô tả nghiệp vụ phần mềm, không phải kết luận pháp lý hay xác nhận một người cụ thể mất cọc. AI không chốt giữ cọc và không suy kết quả từ việc im lặng.
 
-Xem tài liệu “Xử lý trước thuê và chấm dứt sớm theo thỏa thuận” (16). Chấm dứt sớm không bắt buộc có nợ; khiếu nại đã giải quyết không tự mở ký hoặc xác nhận tiền. PDF thỏa thuận dùng lượt ký riêng. Hệ thống thông báo được xây riêng, không coi mốc hạn là thông báo đã gửi.
+## Vì sao tôi không gửi được yêu cầu thuê?
+
+- Chưa đăng nhập: "Vui lòng đăng nhập để gửi yêu cầu thuê nhà".
+- Hồ sơ chưa đủ: "Cần cập nhật: Thông tin cá nhân, Địa chỉ, Tài khoản ngân hàng, Xác minh danh tính (KYC)" (chỉ liệt kê mục còn thiếu). Vào Cài đặt hoàn tất.
+- Chưa KYC: "Vui lòng xác minh danh tính (KYC) trước khi thực hiện thao tác này." với nút "Xác minh ngay".
+- Chưa chọn ngày dọn vào, ngày ở quá khứ, số tháng thấp hơn tối thiểu, số người vượt giới hạn, số xe vượt số chỗ còn, thiếu họ tên hoặc số điện thoại: hộp thoại báo lỗi tương ứng, sửa rồi gửi lại.
+- Chưa tích đồng ý điều kiện giữ chỗ.
+- Tin đã có người được giữ chỗ ("Đang giữ chỗ (Tạm khóa)") hoặc không nhận yêu cầu mới ("Tin hiện không nhận yêu cầu thuê mới").
+- Bạn đã có yêu cầu "Chờ duyệt" hoặc "Đã chấp thuận" cho tin này: mở "Xem yêu cầu của tôi".
+
+## Thông báo người thuê nhận trong giai đoạn yêu cầu thuê
+
+"Yêu cầu thuê đã được gửi", "Yêu cầu thuê đã được chấp nhận", "Yêu cầu thuê bị từ chối", "Yêu cầu thuê không được chọn" (tin đã chọn người khác), "Yêu cầu thuê hết hạn phản hồi", "Thời gian giữ chỗ đã hết", "Có yêu cầu hủy thuê", "Yêu cầu thuê đã bị hủy" và các thông báo đổi ngày bắt đầu thuê. Xem ở biểu tượng chuông hoặc trang "Thông báo"; bấm vào để mở đúng hồ sơ. Thông báo chỉ là lịch sử; trạng thái hiện tại xem trong hồ sơ.
+
+Xem thêm tài liệu 16 cho chấm dứt sớm theo thỏa thuận và xử lý khiếu nại trước thuê.

@@ -4,9 +4,9 @@ title: Câu hỏi thường gặp HomeSpace
 audience: [tenant, landlord, public]
 visibility: public
 status: draft
-version: 0.3.0
+version: 0.4.0
 locale: vi-VN
-last_reviewed: 2026-10-21
+last_reviewed: 2026-11-29
 ---
 
 # Câu hỏi thường gặp HomeSpace
@@ -110,6 +110,22 @@ Phụ lục đang áp dụng là phụ lục đã ký đủ và có ngày hiệu
 ## Gia hạn xong thì hợp đồng đã dài thêm chưa?
 
 Chưa. Yêu cầu gia hạn được chủ nhà duyệt chỉ tạo thỏa thuận gia hạn để hai bên ký. Thời hạn thuê chỉ dài thêm khi thỏa thuận gia hạn được ký và áp dụng.
+
+## Tôi muốn thuê phòng này thì phải làm gì?
+
+Mở trang chi tiết tin, đặt lịch xem nhà nếu muốn xem trước, rồi bấm "Yêu cầu thuê nhà". Bạn cần hồ sơ đầy đủ và đã xác minh CCCD. Sau khi chủ nhà chấp thuận, chuyển khoản cọc và gửi chứng từ, ký hợp đồng cọc và hợp đồng thuê bằng VNPT SmartCA. Từng nút bấm ở từng bước có trong "Hướng dẫn từng bước dành cho người thuê".
+
+## VNPT SmartCA là gì, tôi có bắt buộc phải có không?
+
+VNPT SmartCA là chữ ký số từ xa do VNPT cấp, xác nhận bằng ứng dụng VNPT SmartCA trên điện thoại. HomeSpace dùng nó để ký hợp đồng cọc, hợp đồng thuê và phụ lục, nên cả chủ nhà và người thuê đều cần chứng thư SmartCA gắn đúng số CCCD đã xác minh trên HomeSpace. Cách đăng ký và cách ký có trong "Hướng dẫn ký số bằng VNPT SmartCA".
+
+## Vì sao tôi phải xác minh CCCD (eKYC)?
+
+Xác minh danh tính giúp hai bên biết đang giao dịch với người thật và là điều kiện để đặt lịch xem nhà, gửi yêu cầu thuê, đăng tin và ký số. Dữ liệu căn cước được mã hóa khi lưu. Nếu xác minh tự động không thành công nhiều lần, liên hệ hỗ trợ để nhân viên xác minh thủ công. Chi tiết ở "Hướng dẫn xác minh danh tính".
+
+## Đăng tin có mất phí không?
+
+Mỗi tài khoản có lượt đăng tin miễn phí theo chu kỳ; cần nhiều hơn thì mua gói hội viên hoặc mua thêm lượt lẻ. Giá, số lượt và cách thanh toán có trong tài liệu "Gói hội viên, lượt đăng tin và thanh toán gói".
 
 ## Tôi cần hỗ trợ người thật khi nào?
 

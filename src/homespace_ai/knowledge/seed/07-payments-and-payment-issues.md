@@ -1,64 +1,80 @@
 ---
 document_id: hs-knowledge-payments
-title: Hướng dẫn thanh toán và xử lý sự cố
+title: Hướng dẫn thanh toán, chứng từ và xử lý sự cố
 audience: [tenant, landlord]
 visibility: public
 status: draft
-version: 0.3.3
+version: 0.4.0
 locale: vi-VN
-last_reviewed: 2026-11-04
+last_reviewed: 2026-11-29
 ---
 
-# Hướng dẫn thanh toán và xử lý sự cố
+# Hướng dẫn thanh toán, chứng từ và xử lý sự cố
 
-HomeSpace hiện hỗ trợ luồng thanh toán chuyển khoản trực tiếp theo thông tin và hướng dẫn hiển thị cho từng yêu cầu thanh toán. Người dùng cần kiểm tra người nhận, số tiền, nội dung chuyển khoản và thời hạn trước khi thực hiện.
+HomeSpace hỗ trợ luồng **chuyển khoản trực tiếp** giữa người thuê và chủ nhà theo thông tin hiển thị trên từng yêu cầu thanh toán (ngân hàng, số tài khoản, người nhận, số tiền, nội dung chuyển khoản, mã VietQR). **HomeSpace không phải ví điện tử, không nhận hay giữ tiền thuê/cọc**, không tự trích tiền ngân hàng và chưa hỗ trợ thanh toán từng phần cho hóa đơn. Hóa đơn tháng, hoàn cọc, gia hạn xem tài liệu "Hóa đơn hằng tháng, thanh toán, hoàn cọc, gia hạn và phụ lục".
 
-Sau khi chuyển tiền, người dùng có thể gửi minh chứng thanh toán qua ứng dụng nếu yêu cầu có hỗ trợ. Bên có trách nhiệm xác nhận sẽ kiểm tra chứng từ và cập nhật trạng thái trên hệ thống. Trạng thái thực tế của khoản thanh toán phải lấy từ API; RAG chỉ giải thích các bước chung.
+## Tài liệu này nói gì và không nói gì?
 
-## Phạm vi: tài liệu này nói gì và không nói gì
+Tài liệu giải thích quy trình **chung**. Nó không cho biết hóa đơn, số tiền, hạn hay trạng thái thanh toán của một hợp đồng cụ thể. Khi bạn đã đăng nhập, trợ lý AI đọc các thông tin đó từ hệ thống cho đúng tài khoản của bạn kèm thời điểm đọc. AI chỉ đọc và giải thích; AI không xác nhận chuyển khoản, không chuyển tiền và không đổi trạng thái thanh toán.
 
-Tài liệu này giải thích **quy trình chung**. Nó không cho biết hóa đơn, số tiền, hạn thanh toán hay trạng thái thanh toán của một hợp đồng cụ thể. Những thông tin đó là dữ liệu cá nhân thay đổi theo thời gian: khi bạn đã đăng nhập, trợ lý AI đọc chúng từ hệ thống cho đúng hợp đồng của bạn và nêu rõ thời điểm đọc. AI chỉ đọc và giải thích; AI không xác nhận chuyển khoản, không chuyển tiền và không thay đổi trạng thái thanh toán.
+## Các loại khoản thanh toán trong một giao dịch thuê
 
-## Các loại khoản thanh toán trong một hợp đồng
+- **Tiền cọc giữ chỗ:** nếu ngày vào ở còn trong tương lai, được thu riêng sau khi chủ nhà chấp nhận yêu cầu thuê. Chỉ được xem là đã nhận khi chủ nhà xác nhận. Cọc bằng 0 không cần chuyển khoản 0 đồng.
+- **Tiền thuê tháng đầu:** mở theo tiến trình nhận nhà, sau bước xác nhận cọc; không cộng lại khoản cọc đã trả. Trường hợp bắt đầu thuê ngay có thể gộp cọc và tháng đầu trong một lần chuyển; khi đó màn hình giải thích số tiền chuyển gốc có cả cọc. Mỗi khoản giữ mã chuyển và chứng từ riêng.
+- **Hóa đơn định kỳ:** theo từng kỳ thuê, gồm tiền thuê kỳ kế tiếp, chi phí đã phát sinh của kỳ vừa qua (điện, nước, dịch vụ), có thể có phí chậm thanh toán. Tiền thuê tháng đầu không thu lại trong hóa đơn định kỳ.
+- **Khoản hoàn và quyết toán cuối hợp đồng:** hoàn cọc cho người thuê hoặc khoản người thuê còn phải trả, sau khi hai bên đồng ý đề xuất quyết toán.
 
-- **Tiền cọc giữ chỗ:** nếu ngày vào ở còn trong tương lai, được thu riêng sau khi chủ nhà chấp nhận. Chỉ được xem là đã nhận khi chủ nhà xác nhận; cọc bằng không không cần chuyển khoản 0 đồng.
-- **Tiền thuê tháng đầu:** mở vào ngày bắt đầu thuê, sau bước xác nhận cọc; không cộng lại khoản cọc đã trả. Trường hợp bắt đầu thuê ngay có thể gộp cọc và tháng đầu trong một khoản chuyển. Mỗi khoản giữ mã chuyển và chứng từ riêng; hóa đơn định kỳ không thu lại tháng đầu.
-- **Hóa đơn định kỳ:** hóa đơn theo từng kỳ thuê. Mỗi hóa đơn có tiền thuê của kỳ, chi phí phát sinh (ví dụ điện, nước, dịch vụ) và có thể có phí chậm thanh toán. Tiền thuê trả trước cho kỳ sau và chi phí đã phát sinh của kỳ trước là hai khoản khác nhau, dù có thể nằm trong cùng một hóa đơn.
-- **Quyết toán cuối hợp đồng:** khi kết thúc thuê, các chi phí cuối kỳ, khoản khấu trừ (nếu có) và tiền cọc được tính trong bước tất toán. Có thể phát sinh khoản hoàn cọc cho người thuê hoặc khoản người thuê còn phải trả.
+## Các trạng thái thanh toán nghĩa là gì?
 
-## Báo đã chuyển khoản không phải là đã nhận tiền
+- **"Chưa thanh toán":** đang chờ người trả chuyển khoản.
+- **"Đã báo chuyển · chờ xác nhận":** người trả đã gửi chứng từ; đang chờ người nhận xác nhận.
+- **"Đã xác nhận":** người nhận xác nhận đã nhận tiền (hoặc hệ thống tự xác nhận khi người nhận không phản hồi quá hạn).
+- **"Chứng từ chưa được chấp nhận":** người nhận từ chối chứng từ kèm lý do; người trả có thể gửi lại.
+- **"Đã quá hạn":** quá hạn thanh toán mà chưa thanh toán.
+- **"Đã hết hạn"** hoặc **"Đã hủy":** yêu cầu không còn hiệu lực.
 
-Giao diện Hóa đơn chỉ có **Hóa đơn theo kỳ** và **Cọc & hoàn cọc**. Tiền thuê tháng 1 nằm trong danh sách hóa đơn theo kỳ, dùng lại khoản chuyển và chứng từ ban đầu, không sinh thêm QR/công nợ. Cọc không nằm trong tổng hóa đơn tiền thuê; nếu chuyển gộp thì màn hình giải thích số tiền chuyển gốc có cả cọc. Các kỳ sau không thu lại tiền thuê tháng 1.
+Báo đã chuyển khoản **không phải** là đã nhận tiền. Cùng nguyên tắc cho hoàn cọc: "đã báo chuyển hoàn" khác với "người thuê đã xác nhận nhận được".
 
-Nếu hồ sơ bị hủy trước khi hoàn tất ký do vi phạm đã thông báo và đủ điều kiện, chỉ cọc thực nhận được chốt giữ; tiền thuê đã xác nhận tạo nghĩa vụ hoàn riêng. “Đã tạo nghĩa vụ hoàn” không có nghĩa người thuê đã nhận tiền. Trạng thái giữ cọc, khoản hoàn và thời hạn cụ thể phải lấy từ dữ liệu giao dịch, không suy luận từ RAG.
+## Làm sao để báo đã chuyển khoản và tải chứng từ?
 
-Trạng thái thanh toán có nhiều bước. **Người trả báo đã chuyển khoản** chỉ là bước người trả cung cấp thông tin; khoản tiền chỉ được xem là đã nhận khi **người nhận xác nhận**. Cùng nguyên tắc áp dụng cho hoàn cọc: “đã báo chuyển hoàn” khác với “người thuê đã xác nhận nhận được”. AI không tự xác nhận hộ ai và không kết luận đã nhận tiền chỉ vì có báo chuyển khoản.
+1. Mở yêu cầu thanh toán: trong hợp đồng, tab **"Thanh toán & cọc"** (hóa đơn tháng ở mục "Hóa đơn thuê"); khoản cọc và tiền tháng đầu hiển thị trong hồ sơ yêu cầu thuê và tab "Thanh toán & cọc". Menu **"Thanh toán"** cũng liệt kê các yêu cầu chuyển khoản.
+2. Chuyển khoản đúng **số tiền**, đúng **nội dung chuyển khoản** vào tài khoản người nhận hoặc quét mã VietQR. Có thể bấm sao chép thông tin.
+3. Chọn chứng từ (ảnh hoặc PDF, tối đa 15 MB). Trên web chọn **"Chọn tệp trên thiết bị này"**, hoặc tab **"Tải chứng từ từ điện thoại"** để quét mã QR bằng điện thoại, chọn ảnh/chụp biên lai rồi bấm **"Tải chứng từ lên"** (phiên tải có đồng hồ đếm ngược 10 phút). Trên ứng dụng di động có "Chụp ảnh", "Chọn từ thư viện" hoặc "Chọn tệp (PDF)".
+4. Bấm **"Tôi đã chuyển khoản"** (nếu bị từ chối trước đó: **"Gửi lại chứng từ"**). **Bắt buộc có chứng từ**, thiếu chứng từ hệ thống báo "Vui lòng tải lên ảnh hoặc tài liệu chứng từ chuyển khoản".
+5. Chờ người nhận xác nhận. Người nhận được thông báo để xác nhận ("Cần xác nhận khoản chuyển tiền").
 
-## Số liệu của hóa đơn đã phát hành
+## Người nhận xác nhận hoặc từ chối thế nào, và nếu im lặng thì sao?
 
-Mỗi hóa đơn lưu lại mức giá, phí và điều khoản **tại thời điểm phát hành** cho từng kỳ. Khi có phụ lục hoặc thay đổi chính sách về sau, hóa đơn đã phát hành không bị tính lại theo mức mới. Khoản nợ được chuyển sang hóa đơn kỳ sau chỉ được tính ở hóa đơn nhận khoản chuyển, không cộng hai lần.
+Người nhận mở khoản thanh toán, đối chiếu chứng từ với tài khoản ngân hàng của mình rồi bấm **"Xác nhận đã nhận tiền"** (với hoàn cọc người thuê bấm "Xác nhận"), hoặc **"Không chấp nhận chứng từ"** và nhập lý do (bắt buộc).
 
-## Gia hạn thời gian trả hóa đơn
+Nếu người nhận **không phản hồi** trong khoảng **24 giờ** kể từ lúc báo chuyển (không xác nhận cũng không từ chối) và hồ sơ không có khiếu nại đang mở, hệ thống **tự xác nhận** đã nhận tiền sau khi nhắc trước. Với khoản hoàn từ chủ nhà cho người thuê (hoàn cọc), thời hạn im lặng là khoảng **72 giờ**. Chứng từ đã bị từ chối thì không tự xác nhận. Khi tự xác nhận, cả hai bên được thông báo và người trả nhận biên nhận.
 
-Người thuê gửi đề nghị thêm 1–30 ngày và lý do khi thao tác được hệ thống cho phép. Chủ nhà quyết định trong hạn phản hồi trên hồ sơ; chưa đồng ý thì hạn thanh toán chưa đổi. Nếu chủ nhà duyệt trước hạn, số ngày được cộng vào **hạn thanh toán hiện tại**. Nếu đã quá hạn, số ngày tính từ **thời điểm chủ nhà đồng ý**. Ví dụ duyệt thêm 1 ngày lúc 10:00 ngày 04/12 cho hóa đơn hạn 23:59:59 ngày 08/12 thì hạn mới là 23:59:59 ngày 09/12. Đây là gia hạn trả hóa đơn, không kéo dài thời gian thuê. Hạn cụ thể và lịch sử phải đọc từ API; không dùng ngày trên máy người dùng để đoán. Yêu cầu đã được duyệt giữ hạn đã ghi nhận, không tự tính lại theo quy tắc mới.
+## Chứng từ và biên nhận PDF
 
-Với quyết định gia hạn mới, khoản phạt đã chốt được giữ nguyên trong thời gian được gia hạn. **Trả trễ hạn mới vẫn bị phạt tiếp** theo chính sách đã ký của hóa đơn; không phạt thời gian được gia hạn, không đặt lại giới hạn tổng 5 ngày phạt cho cùng hóa đơn. Ví dụ đã phạt 300.000đ, được thêm 5 ngày, rồi trễ thêm 1 ngày ở mức 100.000đ/ngày thì tổng phạt là 400.000đ. Phí một lần không thu lần hai; hợp đồng không có phí chậm trả thì không tự thêm phí. Trong khi yêu cầu chờ duyệt, phí tạm dừng; bị từ chối/hết hạn thì tính bù theo hạn thanh toán hiện tại. Đang báo chuyển/đối soát hoặc đã xác nhận nhận tiền thì không tăng phí. Một số quyết định gia hạn cũ miễn tăng phí cho hóa đơn vẫn được giữ nguyên; AI phải đọc lịch sử và trạng thái từ API trước khi giải thích trường hợp cụ thể, không suy ra có phạt chỉ từ RAG.
+Mỗi khoản đã xác nhận có một phiếu riêng, giữ nguyên dữ liệu để đối chiếu. Xem ở menu **"Lịch sử thanh toán"**, tab **"Thuê nhà"**: **"Xem hóa đơn PDF"** hoặc **"Tải PDF"**. Khi thanh toán được xác nhận, HomeSpace gửi email kèm biên nhận PDF (vẫn gửi dù bạn đã tắt thông báo email). Gói hội viên có biên nhận riêng ở tab "Gói hội viên" cùng trang.
 
-## Quá hạn và quyết định đơn phương của chủ nhà
+## Hóa đơn đã phát hành có bị tính lại không?
 
-Phạt theo ngày tối đa tổng 5 ngày cho mỗi hóa đơn; gia hạn không đặt lại trần. Sau khi hết 5 ngày quá hạn theo hạn hiện tại, chủ nhà có thể cộng nợ sang kỳ sau còn chưa phát hành, dời hạn 1–30 ngày hoặc thông báo đơn phương chấm dứt. Đơn phương không cần người thuê bấm đồng ý. Khách có 24 giờ từ lúc thông báo trên hồ sơ để khiếu nại xin cộng nợ hoặc dời hạn. Khi có khiếu nại đúng hạn, chờ chủ nhà quyết định; đồng ý thì đổi phương án, từ chối thì chấm dứt ngay. Không có khiếu nại sau 24 giờ thì hệ thống tự ghi nhận chấm dứt khi đồng bộ; đang đối soát tiền thì tạm dừng, đã xác nhận thanh toán thì rút quyết định. Kết thúc không có nghĩa đã nhận lại phòng hoặc đã hoàn/giữ cọc. Bàn giao, cọc thực nhận và nợ còn lại theo dữ liệu giao dịch riêng. Nếu chưa chọn phương án nào, mốc tự chốt chuyển nợ vẫn là sau 10 ngày quá hạn, có điều kiện. AI đọc trạng thái và thời hạn thực tế từ API, không tự ra quyết định thay chủ nhà hoặc người thuê.
+Không. Mỗi hóa đơn lưu mức giá, phí và điều khoản tại thời điểm phát hành. Phụ lục hoặc thay đổi chính sách về sau không làm hóa đơn đã phát hành bị tính lại. Khoản nợ chuyển sang hóa đơn kỳ sau chỉ được tính ở hóa đơn nhận, không cộng hai lần.
+
+## Phí chậm thanh toán và gia hạn trả hóa đơn
+
+Phạt theo ngày tối đa 5 ngày cho mỗi hóa đơn; phí tạm dừng khi đã báo chuyển khoản chờ xác nhận. Người thuê có thể xin thêm 1–30 ngày trả hóa đơn, chủ nhà quyết định trong 48 giờ; đây không phải gia hạn hợp đồng. Chi tiết, ví dụ và quy trình xử lý quá hạn xem tài liệu hóa đơn.
 
 ## Tiền đặt cọc và hoàn cọc
 
-Tiền cọc có các trạng thái như đang giữ, đã khấu trừ một phần, đã hoàn hoặc đã tất toán. Số tiền được hoàn phụ thuộc điều khoản hợp đồng và biên bản tất toán đã được hai bên chấp thuận. Không suy ra mức hoàn nếu điều khoản không nêu rõ. AI không bảo đảm hoàn cọc, không xác nhận hoàn cọc đã được chuyển và không thay đổi khoản khấu trừ.
+Tiền cọc do người thuê chuyển cho chủ nhà; HomeSpace ghi nhận trạng thái giữ cọc. Khi kết thúc, số hoàn phụ thuộc điều khoản hợp đồng và đề xuất quyết toán mà người thuê đã đồng ý; im lặng không được coi là đồng ý. AI không bảo đảm hoàn cọc, không xác nhận hoàn cọc đã được chuyển và không đổi khoản khấu trừ. Các bước hoàn cọc xem tài liệu hóa đơn và hoàn cọc.
 
-## Nếu thanh toán có vấn đề
+Nếu hồ sơ bị hủy trước khi hoàn tất ký, tiền thực nhận được hoàn theo đề nghị hủy; riêng trường hợp hợp đồng cọc đã ký đủ nhưng hợp đồng thuê chưa ký đủ thì cọc có thể bị chủ nhà giữ còn tiền thuê tháng đầu được hoàn. Xem tài liệu xử lý trước thuê và chấm dứt sớm.
 
-- Nếu đã chuyển tiền nhưng trạng thái chưa đổi, giữ lại chứng từ và kiểm tra lại sau thời gian xử lý được ứng dụng thông báo.
-- Nếu nhập sai thông tin, chuyển sai số tiền hoặc giao dịch bị ngân hàng từ chối, liên hệ ngân hàng và kênh hỗ trợ HomeSpace; không tự gửi thêm tiền để “xác minh”.
-- Nếu chứng từ bị từ chối, đọc lý do hiển thị, gửi lại chứng từ hợp lệ nếu thao tác được cho phép hoặc liên hệ hỗ trợ.
+## Nếu thanh toán có vấn đề thì làm gì?
+
+- **Đã chuyển tiền nhưng trạng thái chưa đổi:** giữ chứng từ, kiểm tra xem đã bấm "Tôi đã chuyển khoản" kèm chứng từ chưa, và chờ người nhận xác nhận trong thời hạn nêu trên.
+- **Chuyển sai số tiền, sai nội dung hoặc ngân hàng từ chối:** liên hệ ngân hàng và kênh hỗ trợ HomeSpace; không tự gửi thêm tiền "để xác minh". Với hóa đơn tháng, nếu số tiền đã đổi do phí chậm trả, làm mới hóa đơn và chuyển đúng số mới.
+- **Chứng từ bị từ chối:** đọc lý do hiển thị, gửi lại chứng từ hợp lệ bằng "Gửi lại chứng từ" hoặc liên hệ người nhận/hỗ trợ.
+- **Người nhận chưa có tài khoản ngân hàng mặc định:** hệ thống báo thiếu tài khoản nhận; người nhận cần cài đặt tài khoản ngân hàng mặc định trong phần cài đặt thanh toán (với hoàn cọc, người thuê cần có tài khoản nhận hoàn).
+- **Không tải được chứng từ từ điện thoại ("Phiên tải chứng từ đã hết hạn"):** tạo phiên mới (mã QR mới) rồi tải lại.
+- **Không đồng ý với số tiền hoặc không giải quyết được với đối phương:** dùng mục **"Khiếu nại & hỗ trợ"**; xem tài liệu liên hệ và chuyển tiếp.
 - Không đăng công khai ảnh chứng từ có số tài khoản, số dư hoặc dữ liệu cá nhân.
 
-HomeSpace là nền tảng hỗ trợ luồng giao dịch, không phải ví điện tử theo thông tin triển khai hiện tại. Không khẳng định HomeSpace đang giữ tiền, đã hoàn tiền hoặc bảo đảm hoàn tiền nếu không có chính sách đã duyệt và dữ liệu giao dịch xác thực.
-
-> Phí, hạn xử lý, quy trình hoàn/hủy và đầu mối giải quyết tranh chấp cần được product owner/finance xác nhận trước khi đưa vào câu trả lời chính thức.
+> Phí, hạn xử lý, quy trình hoàn/hủy và đầu mối giải quyết tranh chấp được mô tả theo hệ thống hiện tại; cần product owner và finance xác nhận trước khi dùng làm cam kết chính thức.

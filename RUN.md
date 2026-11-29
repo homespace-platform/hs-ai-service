@@ -26,4 +26,4 @@ uv run python -m homespace_ai.knowledge.ingestion.worker
 
 # Tài liệu RAG mặc định
 
-API tự nạp các file trong `src/homespace_ai/knowledge/seed/` khi khởi động nếu tài liệu cùng tên chưa có (kể cả đã lưu trữ thì không nạp lại). Worker phải chạy để tạo chunk. Sửa nội dung mặc định: sửa file trong thư mục này; bản admin đã sửa trên hệ thống không bị ghi đè.
+API tự nạp các file trong `src/homespace_ai/knowledge/seed/` khi khởi động: thêm file còn thiếu và nạp bản mới khi nội dung file đổi. Tài liệu admin đã sửa hoặc lưu trữ trên trang quản trị không bị ghi đè. Worker phải chạy để tạo chunk.
