@@ -13,6 +13,7 @@ dependencies = [
     "pymongo>=4.11,<5",
     "python-multipart>=0.0.20",
     "pyyaml>=6.0.2",
+    "scikit-learn==1.9.1",
     "sentence-transformers>=3.4.1",
     "sqlalchemy[asyncio]>=2.0.38",
     "structlog>=26.1.0",
@@ -28,7 +29,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-homespace_ai = ["application.properties", "data/*.json", "data/vietmap/*.json", "data/vietmap/*.txt", "data/vietmap/*.md", "knowledge/seed/*.md"]
+homespace_ai = ["application.properties", "data/*.json", "data/vietmap/*.json", "data/vietmap/*.txt", "data/vietmap/*.md", "knowledge/seed/*.md", "pricing/models/*.pkl"]
 
 [dependency-groups]
 dev = [
