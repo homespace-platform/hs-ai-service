@@ -7,6 +7,10 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+# The default batch of 32 x 450-token passages needs ~300 MB of attention memory per layer on CPU,
+# enough to push the 1 GB worker container into an OOM kill right after the model loads.
+PASSAGE_BATCH_SIZE = 8
+
 
 class BaseEmbeddingAdapter(ABC):
     @property
@@ -102,6 +106,7 @@ class LocalE5EmbeddingAdapter(BaseEmbeddingAdapter):
         ]
         embeddings = self._model.encode(
             prefixed,
+            batch_size=PASSAGE_BATCH_SIZE,
             normalize_embeddings=True,
             show_progress_bar=False,
             convert_to_numpy=True,
