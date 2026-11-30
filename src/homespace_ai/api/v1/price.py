@@ -1,15 +1,18 @@
 import asyncio
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from homespace_ai.core.api_response import ApiResponse
 from homespace_ai.core.security import UserContext, get_current_user, require_admin
+from homespace_ai.pricing.area_reference import AreaReferenceUnavailable, OutsideTrainingData, area_estimate, form_defaults
 from homespace_ai.pricing.estimator import PriceModelUnavailable, estimate_price, load_bundle
 from homespace_ai.pricing.explain import explain_price
 from homespace_ai.pricing.model_info import model_info
 
+logger = structlog.get_logger(__name__)
 router = APIRouter(prefix="/price", tags=["Price"])
 
 Furnishing = Literal["UNFURNISHED", "BASIC", "PARTIALLY_FURNISHED", "FULLY_FURNISHED", "LUXURY"]
@@ -65,6 +68,65 @@ async def estimate(
     except PriceModelUnavailable:
         raise HTTPException(status_code=503, detail="Chưa có model gợi ý giá.") from None
     return ApiResponse(result=PriceEstimateResponse(**result))
+
+
+class AreaEstimateResponse(PriceEstimateResponse):
+    wardId: str
+    wardName: str
+    category: Literal["ROOM", "APARTMENT", "HOUSE"]
+    dataNote: str
+
+
+class AreaDefaultsResponse(BaseModel):
+    """The form's starting values (the most common ones of the category) and the model's answer for exactly those values."""
+    wardId: str
+    wardName: str
+    category: Literal["ROOM", "APARTMENT", "HOUSE"]
+    areaM2: int
+    bedroomCount: int | None
+    bathroomCount: int | None
+    furnishingStatus: Furnishing
+    estimate: AreaEstimateResponse
+
+
+def _area_unavailable(error: Exception) -> HTTPException:
+    logger.warning("area_reference_unavailable", reason=str(error))
+    if isinstance(error, PriceModelUnavailable):
+        return HTTPException(status_code=503, detail="Chưa có model gợi ý giá.")
+    return HTTPException(status_code=404, detail="Chưa có số liệu ước tính cho khu vực này.")
+
+
+# Public (guests see the homepage): the trained model prices a typical unit of a category in a ward.
+@router.get("/area/defaults", response_model=AreaDefaultsResponse)
+async def get_area_defaults(
+    response: Response, wardId: str = Query(min_length=1, max_length=20),
+    category: Literal["ROOM", "APARTMENT", "HOUSE"] = Query(),
+) -> AreaDefaultsResponse:
+    try:
+        form = form_defaults(wardId, category)
+        estimate = await asyncio.to_thread(
+            area_estimate, wardId, category, form["areaM2"], form["bedroomCount"], form["bathroomCount"], form["furnishingStatus"])
+    except (AreaReferenceUnavailable, PriceModelUnavailable, KeyError, TypeError, ValueError) as error:
+        raise _area_unavailable(error) from None
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return AreaDefaultsResponse(**form, estimate=AreaEstimateResponse(**estimate))
+
+
+@router.get("/area/estimate", response_model=AreaEstimateResponse)
+async def get_area_estimate(
+    response: Response, wardId: str = Query(min_length=1, max_length=20),
+    category: Literal["ROOM", "APARTMENT", "HOUSE"] = Query(), areaM2: float = Query(gt=0, le=500),
+    bedroomCount: int | None = Query(default=None, ge=0, le=20), bathroomCount: int | None = Query(default=None, ge=0, le=20),
+    furnishingStatus: Furnishing | None = Query(default=None),
+) -> AreaEstimateResponse:
+    try:
+        result = await asyncio.to_thread(area_estimate, wardId, category, areaM2, bedroomCount, bathroomCount, furnishingStatus)
+    except OutsideTrainingData as error:  # plain Vietnamese, meant for the visitor
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    except (AreaReferenceUnavailable, PriceModelUnavailable, KeyError, TypeError, ValueError) as error:
+        raise _area_unavailable(error) from None
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return AreaEstimateResponse(**result)
 
 
 class PriceFactor(BaseModel):
