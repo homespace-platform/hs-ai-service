@@ -51,8 +51,7 @@ class DocumentUseCases:
         created_by: str | None = None,
         expected_version_id: str | None = None,
         target_document_id: str | None = None,
-        seed: bool = False,
-    ) -> UploadResult | None:
+    ) -> UploadResult:
         filename_key = normalize_filename(filename)
         if filename_key == "readme.md":
             raise HTTPException(400, "README.md is a folder guide, not a knowledge document.")
@@ -66,9 +65,6 @@ class DocumentUseCases:
         await self.session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:filename, 0))"),
                                    {"filename": "filename:" + filename_key})
         doc = await self.doc_repo.get_by_filename(filename_key)
-        if seed and doc and not self._seed_may_replace(doc, parsed.content_hash):
-            await self.session.rollback()
-            return None
         if target_document_id and (not doc or doc.document_id != target_document_id):
             raise HTTPException(409, "Document filename changed; reload the editor before updating.")
         if doc and doc.status == "ARCHIVED":
@@ -95,8 +91,6 @@ class DocumentUseCases:
             doc.status = "APPROVED"
             doc.updated_at = datetime.now(timezone.utc)
         metadata = {**parsed.metadata, "document_id": doc.document_id, "version": str(version_number)}
-        if seed:
-            metadata["seed"] = "1"
         ver = await self.doc_repo.create_version(
             document_id=doc.document_id,
             version=str(version_number),
@@ -124,20 +118,6 @@ class DocumentUseCases:
             job_id=str(job.id),
             source_filename=filename_key,
         )
-
-    @staticmethod
-    def _seed_may_replace(doc: Any, content_hash: str) -> bool:
-        """The repo file wins only when it changed since the seed last applied it; archived docs stay archived.
-
-        Admin edits survive restarts while the repo file is unchanged, and are overwritten when it changes.
-        """
-        if doc.status == "ARCHIVED" or not doc.versions:
-            return False
-        seeded = [v for v in doc.versions if (v.metadata_snapshot or {}).get("seed") == "1"]
-        if not seeded and (doc.created_by or "").startswith("system-"):
-            seeded = [doc.versions[-1]]  # first version written by an older seed/bootstrap without the marker
-        reference = seeded[0] if seeded else doc.versions[0]
-        return reference.content_hash != content_hash
 
     async def get_content(self, document_id: str) -> dict[str, Any]:
         doc = await self.doc_repo.get_by_document_id(document_id)
