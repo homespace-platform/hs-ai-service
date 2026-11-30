@@ -324,6 +324,8 @@ class ListingAsk:
                 "radiusMeters": self.settings.nearby_default_radius_m, "groups": []})
         if plan.name == "ask_clarification":
             return await self._model_clarification(question, history, request_id, scope, state, plan.arguments)
+        if plan.name == "get_area_price_stats":
+            return await self._area_price(question, history, request_id, scope, state, plan.arguments)
         if plan.name == "get_listing_nearby_places":
             return await answer_nearby(self, question, history, request_id, plan.arguments, state=state)
         if plan.name == "search_listings":
@@ -358,6 +360,46 @@ class ListingAsk:
             displayed = [item for item in evidence["listings"] if item["id"] in result.listing_ids]
             result = await self._advise_main(question, request_id, result, displayed, state)
         return result
+
+    async def _area_price(self, question: str, history: list[dict[str, Any]], request_id: str, scope: list[str],
+                          state: dict[str, Any] | None, args: dict[str, Any]) -> AskResult:
+        """Area price level, code only: <= 2 Core calls (search ids, one batch costs). Never touches the stored search criteria."""
+        from homespace_ai.application import area_price_stats as stats_mod
+        category = args["category"]
+
+        def reply(text: str, status: str = "ANSWERED", chips: list[str] | None = None) -> AskResult:
+            result = AskResult(answer=text, status=status, citations=[], request_id=request_id,
+                               listing_context=self.context(scope, state) if scope or state else None,
+                               suggested_questions=chips or [])
+            result.answer_context = AnswerContext("LISTING", "AREA_PRICE", [], scope).metadata()
+            return result
+
+        if not (args.get("ward") or args.get("city")):
+            return reply("Bạn muốn xem giá ở khu vực nào? Cho mình phường/xã hoặc tỉnh/thành phố nhé.")
+        try:
+            location = self._resolve_location({"ward": args.get("ward"), "city": args.get("city")}, question, history)
+        except LocationClarification as error:
+            return reply(str(error))
+        leaves: list[dict[str, Any]] = [{"field": "category", "op": "eq", "value": category}]
+        if location.get("wardId"):
+            leaves.append({"field": "ward_id", "op": "eq", "value": location["wardId"]})
+        if location.get("cityId"):
+            leaves.append({"field": "city_id", "op": "eq", "value": location["cityId"]})
+        whole_city = not location.get("wardId")
+        area = location.get("ward") or location.get("city") or "khu vực này"
+        limit = min(50, getattr(self.tools, "max_results", 50))
+        try:
+            found = await self.tools.search_v2({"version": 2, "filters": [], "where": {"all": leaves}, "sort": "newest",
+                                                "limit": limit, "context": {}, "evidence": False})
+            ids = found["listingIds"][:limit]
+            rows = (await self.tools.costs(ids, {})).get("items") or [] if ids else []
+            stats = stats_mod.compute(stats_mod.monthly_rents(rows), found.get("total"))
+        except (ListingToolError, HTTPException, ValueError, TypeError, KeyError, AttributeError) as error:
+            self._log_failure(request_id, "area_price", error, "get_area_price_stats")
+            return reply(stats_mod.UNAVAILABLE, "TOOL_UNAVAILABLE")
+        logger.info("area_price_stats", request_id=request_id, category=category, whole_city=whole_city,
+                    sample=len(ids), computed=stats is not None)
+        return reply(stats_mod.render(stats, category, area), chips=stats_mod.chips(stats, category, area, whole_city=whole_city))
 
     async def _explain_chosen(self, question, request_id, chosen, scope, state, history):
         nearby=next((m.get("listingContext",{}).get("nearby") for m in reversed(history)

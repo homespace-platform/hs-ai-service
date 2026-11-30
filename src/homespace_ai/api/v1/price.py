@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from homespace_ai.core.api_response import ApiResponse
-from homespace_ai.core.security import UserContext, get_current_user
-from homespace_ai.pricing.estimator import PriceModelUnavailable, estimate_price
+from homespace_ai.core.security import UserContext, get_current_user, require_admin
+from homespace_ai.pricing.estimator import PriceModelUnavailable, estimate_price, load_bundle
+from homespace_ai.pricing.explain import explain_price
+from homespace_ai.pricing.model_info import model_info
 
 router = APIRouter(prefix="/price", tags=["Price"])
 
@@ -63,3 +65,65 @@ async def estimate(
     except PriceModelUnavailable:
         raise HTTPException(status_code=503, detail="Chưa có model gợi ý giá.") from None
     return ApiResponse(result=PriceEstimateResponse(**result))
+
+
+class PriceFactor(BaseModel):
+    key: str
+    deltaVnd: int
+
+
+class PriceExplainResponse(PriceEstimateResponse):
+    factors: list[PriceFactor]
+
+
+@router.post("/explain", response_model=ApiResponse[PriceExplainResponse])
+async def explain(
+    body: PriceEstimateRequest, _user: UserContext = Depends(get_current_user),
+) -> ApiResponse[PriceExplainResponse]:
+    try:
+        result = await asyncio.to_thread(lambda: explain_price(body.model_dump(), load_bundle()))
+    except PriceModelUnavailable:
+        raise HTTPException(status_code=503, detail="Chưa có model gợi ý giá.") from None
+    return ApiResponse(result=PriceExplainResponse(**result))
+
+
+class MetricSlice(BaseModel):
+    name: str
+    rows: int | None = None
+    mape: float | None = None
+
+
+class OverallMetrics(BaseModel):
+    mape: float | None = None
+    r2: float | None = None
+    baselineMape: float | None = None
+
+
+class UnseenWards(BaseModel):
+    mape: float | None = None
+    baselineMape: float | None = None
+
+
+class ModelInfoResponse(BaseModel):
+    trainedAt: str
+    daysSinceTrained: int
+    staleAfterDays: int
+    stale: bool
+    sklearnVersion: str | None = None
+    trainRows: int | None = None
+    testRows: int | None = None
+    heldOutRows: int | None = None
+    overall: OverallMetrics
+    unseenWards: UnseenWards | None = None
+    byCategory: list[MetricSlice]
+    byZone: list[MetricSlice]
+    byWardSize: list[MetricSlice]
+
+
+@router.get("/model-info", response_model=ApiResponse[ModelInfoResponse])
+async def get_model_info(_admin: UserContext = Depends(require_admin)) -> ApiResponse[ModelInfoResponse]:
+    try:
+        result = await asyncio.to_thread(lambda: model_info(load_bundle()))
+    except PriceModelUnavailable:
+        raise HTTPException(status_code=503, detail="Chưa có model gợi ý giá.") from None
+    return ApiResponse(result=ModelInfoResponse(**result))

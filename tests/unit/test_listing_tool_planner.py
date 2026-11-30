@@ -56,7 +56,7 @@ async def test_strict_v2_search_schema_comes_from_core_catalog_and_state_reaches
                                       question="Tối đa 5 triệu", state=state, settings=settings)
     assert payload["store"] is False and payload["parallel_tool_calls"] is False and "reasoning" not in payload
     tools = {tool["name"]: tool for tool in payload["tools"]}
-    assert set(tools) == {"search_listings", "ask_clarification", "get_listing_detail", "get_listing_details"}
+    assert set(tools) == {"search_listings", "ask_clarification", "get_listing_detail", "get_listing_details", "get_area_price_stats"}
     schema = tools["search_listings"]["parameters"]
     assert all(tool["strict"] is True for tool in tools.values())
     strict(schema)

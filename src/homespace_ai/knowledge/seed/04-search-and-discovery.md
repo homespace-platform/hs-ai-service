@@ -59,7 +59,7 @@ Một số nhóm lọc chỉ hiện khi loại nhà phù hợp (ví dụ hướn
 
 ## Bản đồ trên HomeSpace dùng để làm gì?
 
-- Trang chủ có khu "Giá thị trường - Tham khảo giá thuê nhà": chọn loại nhà ("Nhà nguyên căn", "Căn hộ chung cư", "Phòng trọ") rồi bấm "Xem giá ngay" để xem giá thuê tham khảo theo khu vực đã chọn ở thanh trên.
+- Trang chủ có khu "Giá rao tham khảo - Tham khảo giá thuê nhà": chọn loại nhà ("Nhà nguyên căn", "Căn hộ chung cư", "Phòng trọ") rồi bấm "Xem giá ngay" để xem các tin đang đăng và giá rao tại khu vực đã chọn ở thanh trên. Đây là giá rao của chủ nhà để tham khảo (không phải giá giao dịch thực tế), có thể thương lượng; mục được cập nhật hằng tháng.
 - Trang chi tiết tin có mục "Tiện ích xung quanh": hai chế độ "Bản đồ" và "Danh sách", lọc theo nhóm tiện ích, phạm vi 2 km quanh tin, kèm nút "Chỉ đường đến bài đăng". Mỗi tin hiển thị tối đa 100 địa điểm đã thu thập; nếu tin chưa có tọa độ thì chưa vẽ được bản đồ. Dữ liệu địa điểm chỉ mang tính tham khảo.
 
 ## Làm sao để lưu tin yêu thích và xem lại?

@@ -21,6 +21,7 @@ from homespace_ai.core.config import Settings
 
 PLANNER_VERSION = 2
 MISSING = ["LOCATION", "TARGET", "BUDGET", "CATEGORY", "CONFLICT", "DATE", "OCCUPANTS", "CONTEXT", "OTHER"]
+AREA_CATEGORIES = ["ROOM", "APARTMENT", "HOUSE"]
 NEARBY_GROUPS = ["EDUCATION", "HEALTHCARE", "SHOPPING", "FOOD_DRINK", "FINANCE", "TRANSPORT", "RECREATION", "SPORTS"]
 _UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 
@@ -108,10 +109,14 @@ CLARIFY_PARAMETERS = _object({
 })
 
 DESCRIPTIONS = {
-    "search_listings": "Search or refine current published listings with typed criteria. Core applies every hard criterion before LIMIT. Use withinDisplayed=true to filter only the displayed selection.",
-    "ask_clarification": "Ask the customer for the one or two missing/ambiguous facts that change the result (area, exact campus, conflicting bounds, ambiguous date). Never a persona questionnaire.",
+    "search_listings": "Search or refine current published listings with typed criteria. Core applies every hard criterion before LIMIT. Use withinDisplayed=true to filter only the displayed selection. Not for questions that only ask the price level of an area (use get_area_price_stats).",
+    "ask_clarification": "Ask the customer for the one or two missing/ambiguous facts that change the result (area, exact campus, conflicting bounds, ambiguous date). Never a persona questionnaire. Never ask for a budget when the customer only asks the price level of an area.",
     "get_listing_detail": "Read all current public facts of ONE known displayed listing. Reading facts never changes search criteria.",
     "get_listing_details": "Read several known displayed listings to compare or recommend within that selection.",
+    "get_area_price_stats": "Price level (typical, range, cheapest, most expensive) of ONE area computed by the app from current published listings. "
+                            "Use ONLY when the customer asks how much rent is, the average, the range, the cheapest or most expensive in an area "
+                            "(ward and/or city) for ROOM, APARTMENT or HOUSE, WITHOUT asking to find, show or recommend listings and WITHOUT giving a budget to search with. "
+                            "ward/city exactly as written by the customer; null when not stated.",
     "get_listing_nearby_places": "Compare outside places around ALREADY DISPLAYED listings only. NOT a tool to find new rooms near a named landmark; that uses search_listings with place.query.",
 }
 
@@ -180,6 +185,8 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "'Quay lại', 'trang trước', 'xem lại nhóm trước' navigate previously displayed groups, NEVER moreResults=true or reset/remove criteria. The app handles plain navigation before tool planning; if a longer request ambiguously refers to an older question/area, clarify what to return to instead of pretending the search is exhausted.",
         "Quiet/safe/airy/travel time/flooding have no data: put them in unsupported, never invent numeric or boolean filters. Unsupported: " + unsupported,
         "'Mình không hút thuốc' describes the renter, not a house rule filter.",
+        "'Giá phòng trọ ở phường X bao nhiêu/dao động/trung bình/rẻ nhất' asks an area price level: call get_area_price_stats, not search_listings or ask_clarification. "
+        "'Tìm/cho xem/gợi ý phòng ... dưới X triệu' is a listing search: search_listings.",
         "Greetings, HomeSpace help, contracts, payments: no tool call. Never invent listing IDs, place IDs or coordinates.",
     ]
     if nearby_enabled:
@@ -239,6 +246,10 @@ class ListingToolPlanner:
             {"type": "function", "name": "get_listing_detail", "description": DESCRIPTIONS["get_listing_detail"],
              "parameters": _object({"listingId": {"type": "string"}}), "strict": True},
         ]
+        tools.append({"type": "function", "name": "get_area_price_stats", "description": DESCRIPTIONS["get_area_price_stats"],
+                      "parameters": _object({"category": {"type": "string", "enum": AREA_CATEGORIES},
+                                             "ward": _nullable({"type": "string", "maxLength": 120}),
+                                             "city": _nullable({"type": "string", "maxLength": 120})}), "strict": True})
         if cap >= 2:
             tools.append({"type": "function", "name": "get_listing_details", "description": DESCRIPTIONS["get_listing_details"],
                           "parameters": _object({"listingIds": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": cap}}),
@@ -299,6 +310,17 @@ class ListingToolPlanner:
             if not isinstance(args.get("constraints"), list):
                 raise ValueError("Search constraints are required")
             return ToolPlan(name, args)
+        if name == "get_area_price_stats":
+            # Strict, trimmed, bounded: these strings only ever reach the location resolver, never SQL/paths.
+            clean = {}
+            for key in ("ward", "city"):
+                value = args.get(key)
+                if value is not None and not isinstance(value, str):
+                    raise ValueError("Invalid area name")
+                clean[key] = re.sub(r"\s+", " ", value).strip()[:120] or None if value else None
+            if args.get("category") not in AREA_CATEGORIES:
+                raise ValueError("Invalid area price category")
+            return ToolPlan(name, {"category": args["category"], **clean})
         if name == "ask_clarification":
             plan = clarification_from_text(args.get("question"), args.get("missing"), args.get("options"))
             if plan is None:

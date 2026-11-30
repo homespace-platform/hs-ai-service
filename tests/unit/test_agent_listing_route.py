@@ -97,7 +97,7 @@ async def test_real_listing_pipeline_search_detail_recommend_and_resume_when_nea
     async def planner_transport(self, payload):
         plans.append(payload)
         assert {tool["name"] for tool in payload["tools"]} == {
-            "search_listings", "ask_clarification", "get_listing_detail", "get_listing_details"}
+            "search_listings", "ask_clarification", "get_listing_detail", "get_listing_details", "get_area_price_stats"}
         import json
         plan = search(c("category", "eq", "ROOM"), c("price_amount", "lte", "4000000"), c("room.restroom_type", "eq", "PRIVATE"),
                           ward="Phường Gò Vấp", city="Thành phố Hồ Chí Minh", sort="newest", limit=5, context={"occupants": 2})

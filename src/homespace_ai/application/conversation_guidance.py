@@ -97,7 +97,7 @@ def finish(result, question, history, domain=None):
     if domain == "LISTING":
         state = context.get("searchState") or {}
         from homespace_ai.application import renter_guidance as guidance
-        if result.status == "NEEDS_CLARIFICATION" or not scope:
+        if result.status == "NEEDS_CLARIFICATION" or not scope or intent == "AREA_PRICE":
             # Preserve precise clarification choices (e.g. inside vs outside amenities).
             chips = result.suggested_questions or guidance.suggested_questions(state, no_results=result.status == "NO_RESULTS")
             return _clean(result, chips, question, history)
