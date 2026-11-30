@@ -164,9 +164,6 @@ def finish(result, question, history, domain=None):
             candidates += [("GUIDE", t) for t in APPOINTMENT_GUIDE]
         else:
             add("LIST", "Tôi còn lịch xem nhà nào sắp tới?", "sap toi" not in text and intent not in {"AVAILABILITY", "VIEWING_SCHEDULE"})
-    elif domain == "RENTAL_REVIEW":
-        add("REVIEW_REASONS", "Vì sao hồ sơ này được ưu tiên hơn các hồ sơ còn lại?", "vi sao" not in fold_text(question))
-        add("REVIEW_COST", "Các hồ sơ này khác nhau thế nào về thời hạn thuê và khoản thanh toán?")
     elif domain == "KNOWLEDGE":
         # Question headings of the answered document are set by AskUseCases; otherwise generic starters.
         candidates += [("KB", t) for t in (result.suggested_questions or STARTERS)]

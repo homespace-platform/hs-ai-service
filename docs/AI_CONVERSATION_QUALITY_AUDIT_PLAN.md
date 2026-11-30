@@ -122,7 +122,7 @@ Thêm kiểu dữ liệu nội bộ nhỏ (tên gợi ý `AnswerContext`), dùng
 
 | Thuộc tính | Mục đích |
 | --- | --- |
-| `domain` | LISTING / CONTRACT / APPOINTMENT / KNOWLEDGE / RENTAL_REVIEW |
+| `domain` | LISTING / CONTRACT / APPOINTMENT / KNOWLEDGE |
 | `intent` | SEARCH, COMPARE_COST, COMPARE_SPACE, COMPARE_AMENITIES, NEARBY, PROFILE_ADVICE, EXPLAIN_CHOICE, DETAIL, LIST, AVAILABILITY, ACTION_GUIDANCE... |
 | `scope` và số thứ tự | Các ID thật đang được hỏi; listing/contract/appointment không dùng chung một hệ ordinal |
 | `answeredTopics` | Phần nào đã trả lời ở lượt này để không gợi hỏi lại cùng nội dung |
@@ -193,7 +193,6 @@ API public tiếp tục dùng `suggestedQuestions: string[]` hiện tại. Nếu
 - Không trộn dữ kiện tin đăng hiện tại với điều khoản hợp đồng đã ký. Câu hỏi phí khi đang xem hợp đồng phải đọc contract terms/financial, không lấy bảng giá listing mới.
 - Giữ router Appointment → Contract → Listing → RAG, nhưng kiểm thử chuyển chủ đề và câu nhập từ chip để tránh module trước chiếm câu hỏi sau. Không xây router mới nếu adapter/ngữ cảnh đã đủ xử lý.
 - Lịch xem đọc availability trước khi gợi thời điểm; slot có thể gửi yêu cầu không đồng nghĩa đã đặt thành công. Chat hiện không thực hiện create/approve/cancel/reschedule/sign/payment.
-- Phần review yêu cầu thuê là API riêng (`/rental-requests/review/ask`), chưa có `suggestedQuestions`. Nếu đưa vào phạm vi triển khai, thêm adapter/field tương thích cho màn review; không giả định nó đã đi qua `/agent/ask`.
 
 ## 4. Kế hoạch triển khai theo thứ tự
 

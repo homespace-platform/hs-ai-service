@@ -121,7 +121,7 @@ def test_appointment_count_and_planned_detail_batches_also_use_tables_without_ex
 
 
 @pytest.mark.parametrize("prompt", [generative.SYSTEM_PROMPT, generative.ADMIN_RAG_PROMPT,
-    generative.LISTING_SYSTEM_PROMPT, generative.CONTRACT_SYSTEM_PROMPT, generative.RENTAL_REVIEW_SYSTEM_PROMPT])
+    generative.LISTING_SYSTEM_PROMPT, generative.CONTRACT_SYSTEM_PROMPT])
 def test_all_customer_generation_modes_share_the_multi_result_table_policy(prompt):
     assert generative.MULTI_RESULT_FORMAT_PROMPT in prompt
     assert "câu hỏi tiếp theo" in prompt and "tableRendered" in prompt
