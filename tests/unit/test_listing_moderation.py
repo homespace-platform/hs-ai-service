@@ -178,14 +178,17 @@ class FakeJev:
         return self.result
 
 
-def core(items, post_status=None):
+def core(items, post_status=None, unreachable_ip=False):
     posts = []
 
     def handler(request):
         if request.url.path.endswith("/apps/HS-CORE-API"):
             return httpx.Response(200, json={"application": {"instance": [
                 {"status": "UP", "ipAddr": "10.0.0.5", "port": {"$": 8081, "@enabled": "true"}}]}})
-        assert request.url.host == "10.0.0.5" and request.headers["x-internal-secret"] == "s3cret"
+        if unreachable_ip and request.url.host == "10.0.0.5":
+            raise httpx.ConnectTimeout("no route", request=request)
+        assert request.url.host == ("hs-core-api" if unreachable_ip else "10.0.0.5")
+        assert request.url.port == 8081 and request.headers["x-internal-secret"] == "s3cret"
         if request.method == "GET":
             assert request.url.path == "/internal/listings/ai-review-queue" and request.url.params["limit"] == "10"
             return httpx.Response(200, json={"result": items})
@@ -225,6 +228,13 @@ async def test_worker_auto_mode_applies_and_silent_jev_posts_nothing():
     client, posts = core([listing()])
     await worker(client, FakeJev(None)).tick()
     assert posts == []
+
+
+async def test_worker_falls_back_to_core_service_name_when_registered_ip_times_out():
+    client, posts = core([listing(listingId="A", reviewKey="ka")], unreachable_ip=True)
+    w = worker(client, FakeJev(answers()))
+    await w.tick()
+    assert [p[0] for p in posts] == ["A"] and w.status == "shadow:ok"
 
 
 async def test_worker_survives_core_down():

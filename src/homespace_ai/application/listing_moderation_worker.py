@@ -8,7 +8,7 @@ import asyncio
 import time
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 import structlog
@@ -73,8 +73,13 @@ class ListingModerationWorker:
                 self.last_tick = "core_not_found"
                 logger.warning("listing_moderation_core_not_found")
                 return
-            response = await self.client.get(f"{base}/internal/listings/ai-review-queue",
-                                             params={"limit": QUEUE_LIMIT}, headers=headers)
+            try:
+                response = await self._queue(base, headers)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                # Core registers a container IP that may sit on a Docker network this container is not on;
+                # its compose service name resolves on the shared hs-network instead.
+                base = f"http://{CORE_APP_NAME.lower()}:{urlparse(base).port}"
+                response = await self._queue(base, headers)
             response.raise_for_status()
             items = response.json().get("result") or []
         except (httpx.HTTPError, ValueError, AttributeError) as error:
@@ -89,6 +94,10 @@ class ListingModerationWorker:
             except Exception as error:  # one bad listing must not stop the batch
                 logger.warning("listing_moderation_item_failed", listingId=_listing_id(item), error=type(error).__name__)
         self.last_tick = "ok"
+
+    async def _queue(self, base: str, headers: dict[str, str]) -> httpx.Response:
+        return await self.client.get(f"{base}/internal/listings/ai-review-queue", params={"limit": QUEUE_LIMIT},
+                                     headers=headers)
 
     async def _process(self, base: str, headers: dict[str, str], item: dict[str, Any]) -> None:
         started = time.monotonic()
