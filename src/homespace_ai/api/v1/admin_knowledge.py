@@ -415,7 +415,7 @@ async def get_worker_health(
             "message": (
                 "Worker đang hoạt động bình thường."
                 if is_healthy
-                else "Tiến trình nhúng (Worker) chưa chạy. Vui lòng chạy lệnh: uv run python -m homespace_ai.knowledge.ingestion.worker"
+                else "Tiến trình nhúng (Worker) chưa chạy. Worker chạy cùng AI service; hãy khởi động lại AI service."
             ),
         },
     )

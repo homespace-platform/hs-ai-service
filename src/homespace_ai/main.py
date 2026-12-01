@@ -15,6 +15,7 @@ from homespace_ai.core.database import engine
 from homespace_ai.core.schema_health import ensure_schema_ready, SchemaNotReadyError
 from homespace_ai.core.logging import configure_logging
 from homespace_ai.discovery.eureka import EurekaRegistration
+from homespace_ai.knowledge.ingestion.worker import IngestionWorker
 from homespace_ai.repositories.conversation_repo import get_conversation_repository
 
 settings = get_settings()
@@ -50,6 +51,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             str(settings.gateway_base_url), settings.gateway_request_timeout_seconds
         )
         jev_status = await get_jev(settings).check_key()
+        # Ingestion runs here, not in its own container, so one copy of the e5 model serves both.
+        from homespace_ai.api.v1.admin_knowledge import get_embedder
+
+        ingestion = IngestionWorker(embedder=get_embedder(settings))
+        ingestion_task = asyncio.create_task(ingestion.run())
         moderation_task = None
         if settings.listing_ai_review_mode != "off":
             application.state.listing_moderation = ListingModerationWorker(settings, get_jev(settings), eureka_http)
@@ -66,7 +72,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            for task in (heartbeat_task, moderation_task):
+            ingestion.stop()
+            for task in (heartbeat_task, ingestion_task, moderation_task):
                 if task is None:
                     continue
                 task.cancel()

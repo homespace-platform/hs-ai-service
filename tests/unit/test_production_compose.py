@@ -21,5 +21,5 @@ def test_production_compose_forwards_all_runtime_settings_without_public_ports()
     services = compose["services"]
     assert services["hs-ai-migrate"]["restart"] == "no"
     assert services["hs-ai-service"]["depends_on"]["hs-ai-migrate"]["condition"] == "service_completed_successfully"
-    assert services["hs-ai-worker"]["depends_on"]["hs-ai-service"]["condition"] == "service_healthy"
-    assert services["hs-ai-service"]["volumes"] == services["hs-ai-worker"]["volumes"]
+    # The ingestion worker runs inside hs-ai-service and shares its embedding model.
+    assert "hs-ai-worker" not in services

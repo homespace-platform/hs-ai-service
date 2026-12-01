@@ -67,7 +67,8 @@ services:
     hs-ai-service:
         <<: *ai-runtime
         restart: unless-stopped
-        mem_limit: 1536m
+        # One process serves the API and the ingestion worker with a single e5 model (~1.5 GB loaded).
+        mem_limit: 2048m
         depends_on:
             hs-ai-migrate:
                 condition: service_completed_successfully
@@ -85,18 +86,6 @@ services:
             timeout: 10s
             retries: 5
             start_period: 300s
-
-    hs-ai-worker:
-        <<: *ai-runtime
-        restart: unless-stopped
-        # e5 model + torch take ~1.5 GB once loaded; at 1024m the kernel OOM-killed the worker on every job.
-        mem_limit: 2048m
-        depends_on:
-            hs-ai-service:
-                condition: service_healthy
-        command: ['python', '-m', 'homespace_ai.knowledge.ingestion.worker']
-        healthcheck:
-            disable: true
 
 volumes:
     hs-ai-models:

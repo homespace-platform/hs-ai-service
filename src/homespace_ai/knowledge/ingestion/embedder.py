@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 import os
+import threading
 from typing import Any
 import numpy as np
 
@@ -50,8 +51,15 @@ class LocalE5EmbeddingAdapter(BaseEmbeddingAdapter):
         self._cache_dir = cache_dir
         self._model: Any = None
         self._tokenizer: Any = None
+        # API queries and the in-process ingestion worker share this model; HF fast tokenizers
+        # raise "Already borrowed" when two threads encode at once.
+        self._lock = threading.RLock()
 
     def _ensure_loaded(self) -> None:
+        with self._lock:
+            self._load()
+
+    def _load(self) -> None:
         if self._model is not None:
             return
 
@@ -104,25 +112,30 @@ class LocalE5EmbeddingAdapter(BaseEmbeddingAdapter):
             p if p.startswith("passage: ") else f"passage: {p}"
             for p in passages
         ]
-        embeddings = self._model.encode(
-            prefixed,
-            batch_size=PASSAGE_BATCH_SIZE,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-        )
-        return embeddings.tolist()
+        vectors: list[list[float]] = []
+        # Lock per batch, not per document, so a user query waits for one batch at most.
+        for start in range(0, len(prefixed), PASSAGE_BATCH_SIZE):
+            with self._lock:
+                vectors.extend(self._model.encode(
+                    prefixed[start:start + PASSAGE_BATCH_SIZE],
+                    batch_size=PASSAGE_BATCH_SIZE,
+                    normalize_embeddings=True,
+                    show_progress_bar=False,
+                    convert_to_numpy=True,
+                ).tolist())
+        return vectors
 
     def embed_query(self, query: str) -> list[float]:
         self._ensure_loaded()
         clean_q = query.strip()
         prefixed = clean_q if clean_q.startswith("query: ") else f"query: {clean_q}"
-        embedding = self._model.encode(
-            [prefixed],
-            normalize_embeddings=True,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-        )[0]
+        with self._lock:
+            embedding = self._model.encode(
+                [prefixed],
+                normalize_embeddings=True,
+                show_progress_bar=False,
+                convert_to_numpy=True,
+            )[0]
         return embedding.tolist()
 
 

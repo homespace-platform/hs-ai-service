@@ -19,14 +19,11 @@ uv run uvicorn homespace_ai.main:app --app-dir src --host 0.0.0.0 --port 8084 --
 
 # Worker
 
-```powershell
-cd C:\projects\hs-ai-service
-uv run python -m homespace_ai.knowledge.ingestion.worker
-```
+Worker tạo vector chạy sẵn trong AI service (lệnh `uvicorn` ở trên), dùng chung model e5, không cần mở terminal riêng.
 
 # Tài liệu RAG mặc định
 
-API tự nạp các file trong `src/homespace_ai/knowledge/seed/` khi khởi động: thêm file còn thiếu và nạp bản mới khi nội dung file đổi. File trong repo đổi nội dung thì ghi đè cả bản admin đã upload; file không đổi thì giữ nguyên bản admin. Tài liệu đã lưu trữ không bị nạp lại. Worker phải chạy để tạo chunk.
+API tự nạp các file trong `src/homespace_ai/knowledge/seed/` khi khởi động: thêm file còn thiếu và nạp bản mới khi nội dung file đổi. File trong repo đổi nội dung thì ghi đè cả bản admin đã upload; file không đổi thì giữ nguyên bản admin. Tài liệu đã lưu trữ không bị nạp lại. AI service phải chạy để worker tạo chunk.
 
 # Production trên Dokploy
 
@@ -67,9 +64,9 @@ Trên Dokploy, thực hiện lần lượt:
    `AI_IMAGE=nvminh162/hs-ai-service:latest`, hoặc dùng tag commit cụ thể để cố định bản phát hành.
 4. Chờ workflow **Build and publish AI Service** trên GitHub thành công rồi chọn **Deploy**.
 5. Trong danh sách container, `hs-ai-migrate` kết thúc với exit code `0` là bình thường.
-   `hs-ai-service` và `hs-ai-worker` tiếp tục chạy. Xem log từng container để kiểm tra
+   `hs-ai-service` tiếp tục chạy, gồm cả worker tạo vector. Xem log để kiểm tra
    migration, tải model, đăng ký Eureka và heartbeat của worker.
 
-Một Compose service quản lý cả ba container, dùng cùng image với ba lệnh khác nhau.
-Worker không có HTTP endpoint hoặc domain. Không cần đổi Advanced để gắn network vì
+Một Compose service quản lý hai container (migrate và service), dùng cùng image.
+Không cần đổi Advanced để gắn network vì
 `hs-network` đã được khai báo trong file compose.
