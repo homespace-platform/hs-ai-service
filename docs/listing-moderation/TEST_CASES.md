@@ -6,11 +6,11 @@ Mục đích: đăng tay từng tin dưới đây trên web (`/dashboard/propert
 
 1. Đăng tin, bấm **Gửi duyệt** → tin vào **Chờ duyệt**.
 2. Đợi 1–2 phút (worker chạy mỗi `LISTING_AI_REVIEW_INTERVAL_SECONDS`, mặc định 60 giây).
-3. Kết quả có 3 dạng:
-   - **Từ chối** (vi phạm rõ: từ tục, link/số điện thoại, chữ gõ bừa, hoặc Jev chắc > 70% là lừa đảo / phản cảm / phân biệt): tin của chủ nhà chuyển **Từ chối**, lý do "Tin bị từ chối tự động: …" hiện ở thẻ tin; **không trừ lượt** đăng tin. Áp dụng ở cả `shadow` và `auto`.
-   - **"AI: cần xem"** (Jev nghi ngờ 10–70%, giá lệch, giá điện nước cao, loại hình không khớp): tin ở tab **Chờ duyệt** của admin, bấm **Xem** để đọc lý do.
-   - **"AI: ổn"**: ở `shadow` tin vẫn chờ admin; ở `auto` tin tự lên **Đang hiển thị**.
-   - Trong bảng ca test dưới, "Cần xem" của các ca 4, 5, 16 (luật cứng) nay là **Từ chối**; ca 6–8, 12, 17, 18 là **Từ chối** nếu Jev chắc chắn, còn không là "Cần xem".
+3. Chỉ có 2 kết quả:
+   - **Từ chối**: tin vi phạm bất kỳ luật nào (từ tục, link/số điện thoại, chữ gõ bừa, thiếu ảnh, giá lệch xa thị trường, giá điện nước cao) hoặc Jev chấm ≥ 50% là lừa đảo / phản cảm / phân biệt / mâu thuẫn, hoặc Jev chắc chắn loại hình không khớp. Tin chuyển **Từ chối**, lý do "Tin bị từ chối tự động: …" hiện ở thẻ tin; **không trừ lượt** đăng tin.
+   - **Duyệt**: tin sạch. Ở `auto` tin tự lên **Đang hiển thị**; ở `shadow` tin vẫn chờ admin.
+   - Riêng khi Jev hỏng / hết lượt / trả lời không đọc được: tin giữ **Chờ duyệt** cho admin.
+   - Trong bảng ca test dưới, mọi ca "Cần xem" nay là **Từ chối**.
    - Không có badge sau 5 phút = Jev tắt / hết lượt / lỗi → xem `/health` của AI (`jev`, `listingAiReview`) và log `jev_*`, `listing_ai_review_*`.
 4. Ghi kết quả vào cột **Thực tế** cuối file.
 

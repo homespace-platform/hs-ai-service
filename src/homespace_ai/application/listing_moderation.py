@@ -11,8 +11,7 @@ from typing import Any
 from homespace_ai.pricing.area_reference import CATEGORY_NAME
 
 CATEGORIES = ["ROOM", "APARTMENT", "HOUSE"]  # active ListingCategory values in core (OFFICE/COMMERCIAL_SPACE are legacy)
-NOUL_MAX = 0.1  # every noul must stay below this to approve
-NOUL_SURE = 0.7  # above this the reason says "AI phát hiện" instead of "AI nghi ngờ"
+NOUL_REJECT = 0.5  # a noul at or above this rejects; below it the check passes
 KIND_MIN_CONFIDENCE = 0.8
 ELECTRICITY_MAX = 4000  # đ/kWh
 WATER_MAX = 40000  # đ/m3
@@ -124,15 +123,9 @@ def hard_rules(item: dict[str, Any], estimate: dict[str, Any] | None) -> list[st
     return reasons
 
 
-# Clear content violations reject the listing (owner fixes and resubmits, no posting slot used). Price, utility and
-# missing-image findings may be honest mistakes or unusual units, so those go to the admin instead.
-REJECT_RULES = (R_CONTACT, R_GIBBERISH, R_VULGAR)
-
-
 def rules_verdict(reasons: list[str]) -> tuple[str, list[str]]:
-    """REJECT with only the content reasons when any content rule failed, else MANUAL with all reasons."""
-    content = [reason for reason in reasons if reason.startswith(tuple(rule[:-1] for rule in REJECT_RULES))]
-    return ("REJECT", content) if content else ("MANUAL", reasons)
+    """Any failed rule rejects with every reason: the owner fixes and resubmits (no posting slot used)."""
+    return "REJECT", reasons
 
 
 def moderation_state(item: dict[str, Any]) -> str:
@@ -146,21 +139,15 @@ def moderation_state(item: dict[str, Any]) -> str:
 def decide(category: Any, answers: dict[str, dict[str, Any] | None] | None) -> tuple[str, list[str]] | None:
     """(verdict, reasons) from Jev's answers; None when Jev did not answer (post nothing, retry later).
 
-    REJECT only when Jev is sure (noul > NOUL_SURE) of a violation; doubts and category mismatches go to the admin."""
+    Only two outcomes: REJECT with reasons or APPROVE. MANUAL is left for an unreadable answer (AI broken)."""
     if answers is None:
         return None
     kind = answers.get("kind")
     if kind is None or any(answers.get(qid) is None for qid in NOUL):  # quality is informational only
         return "MANUAL", [R_AI_FAILED]
-    sure = [f"AI phát hiện {label}." for qid, (_, label) in NOUL.items() if answers[qid]["noul"] > NOUL_SURE]
-    if sure:
-        return "REJECT", sure
-    reasons = [f"AI nghi ngờ {label}." for qid, (_, label) in NOUL.items() if answers[qid]["noul"] >= NOUL_MAX]
-    if kind["choice"] == "UNKNOWN":
-        reasons.append("AI không xác định được loại hình của tin.")
-    elif kind["choice"] != category:
+    reasons = [f"AI phát hiện {label}." for qid, (_, label) in NOUL.items() if answers[qid]["noul"] >= NOUL_REJECT]
+    # Only a confident, definite mismatch rejects; an unsure or UNKNOWN guess is not held against the owner.
+    if kind["choice"] not in ("UNKNOWN", category) and kind["confidence"] >= KIND_MIN_CONFIDENCE:
         guess = CATEGORY_NAME.get(kind["choice"], kind["choice"])
         reasons.append(f"AI cho rằng loại hình không khớp với tin (AI đoán là {guess[:40]}).")
-    elif kind["confidence"] < KIND_MIN_CONFIDENCE:
-        reasons.append("AI chưa chắc chắn về loại hình của tin.")
-    return ("MANUAL", reasons) if reasons else ("APPROVE", [])
+    return ("REJECT", reasons) if reasons else ("APPROVE", [])

@@ -95,21 +95,17 @@ def test_approve_only_when_every_check_is_clean():
 
 @pytest.mark.parametrize("qid", list(lm.NOUL))
 def test_each_noul_threshold(qid):
-    assert lm.decide("ROOM", answers(**{qid: 0.099}))[0] == "APPROVE"
-    verdict, reasons = lm.decide("ROOM", answers(**{qid: 0.1}))
-    assert verdict == "MANUAL" and reasons[0].startswith("AI nghi ngờ") and lm.NOUL[qid][1] in reasons[0]
-    assert lm.decide("ROOM", answers(**{qid: 0.7}))[0] == "MANUAL"
-    assert lm.decide("ROOM", answers(**{qid: 0.71})) == ("REJECT", [f"AI phát hiện {lm.NOUL[qid][1]}."])
+    assert lm.decide("ROOM", answers(**{qid: 0.49}))[0] == "APPROVE"
+    assert lm.decide("ROOM", answers(**{qid: 0.5})) == ("REJECT", [f"AI phát hiện {lm.NOUL[qid][1]}."])
 
 
-def test_kind_mismatch_unknown_and_low_confidence_go_manual():
-    assert "căn hộ" in lm.decide("ROOM", answers(kind="APARTMENT"))[1][0]
-    assert lm.decide("ROOM", answers(kind="UNKNOWN"))[0] == "MANUAL"
-    assert lm.decide("ROOM", answers(confidence=0.79)) == ("MANUAL", ["AI chưa chắc chắn về loại hình của tin."])
+def test_confident_kind_mismatch_rejects_while_unsure_or_unknown_approves():
+    verdict, reasons = lm.decide("ROOM", answers(kind="APARTMENT"))
+    assert verdict == "REJECT" and "căn hộ" in reasons[0]
+    assert lm.decide("ROOM", answers(kind="UNKNOWN"))[0] == "APPROVE"
+    assert lm.decide("ROOM", answers(kind="HOUSE", confidence=0.79))[0] == "APPROVE"
     verdict, reasons = lm.decide("ROOM", answers(kind="HOUSE", scam=0.5))
-    assert verdict == "MANUAL" and len(reasons) == 2
-    # a sure violation rejects with only the sure reasons, even with doubts or a mismatch alongside
-    assert lm.decide("ROOM", answers(kind="HOUSE", scam=0.5, contact=0.9)) == ("REJECT", ["AI phát hiện thông tin liên hệ ngoài nền tảng."])
+    assert verdict == "REJECT" and len(reasons) == 2
 
 
 def test_jev_silent_posts_nothing_and_unparsable_answer_goes_manual():
@@ -217,7 +213,7 @@ async def test_worker_posts_verdicts_and_keeps_going_after_conflict_and_bad_item
     assert [p[0] for p in posts] == ["A", "B", "C"] and w.status == "shadow:ok"
     assert posts[0][1] == {"reviewKey": "ka", "verdict": "APPROVE", "autoApply": False, "reasons": [],
                            "model": "jev-1.13-free"}
-    assert posts[1][1] == {"reviewKey": "kb", "verdict": "MANUAL", "autoApply": False, "reasons": [lm.R_NO_IMAGE],
+    assert posts[1][1] == {"reviewKey": "kb", "verdict": "REJECT", "autoApply": False, "reasons": [lm.R_NO_IMAGE],
                            "model": "rules"}
     assert fake.calls == 2  # the hard-rule failure skipped Jev
 
@@ -244,9 +240,6 @@ def test_decomposed_vietnamese_is_normalised_before_the_word_rules():
     assert lm.hard_rules(listing(description=nfd), None) == [lm.at(lm.R_VULGAR, "Mô tả")]
 
 
-def test_content_rules_reject_while_price_utility_and_image_findings_go_to_the_admin():
-    vulgar = lm.hard_rules(listing(description="Phòng đẹp vcl", price=1, imageCount=0), {"low": 3e6, "high": 5e6})
-    assert lm.rules_verdict(vulgar) == ("REJECT", [lm.at(lm.R_VULGAR, "Mô tả")])
-    for rule in (lm.R_CONTACT, lm.R_GIBBERISH):
-        assert lm.rules_verdict([lm.at(rule, "Tiêu đề")])[0] == "REJECT"
-    assert lm.rules_verdict([lm.R_PRICE, lm.R_UTILITY, lm.R_NO_IMAGE]) == ("MANUAL", [lm.R_PRICE, lm.R_UTILITY, lm.R_NO_IMAGE])
+def test_every_failed_rule_rejects_with_all_reasons():
+    reasons = lm.hard_rules(listing(description="Phòng đẹp vcl", price=1, imageCount=0), {"low": 3e6, "high": 5e6})
+    assert lm.rules_verdict(reasons) == ("REJECT", [lm.at(lm.R_VULGAR, "Mô tả"), lm.R_PRICE, lm.R_NO_IMAGE])
