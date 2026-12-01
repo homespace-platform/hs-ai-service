@@ -89,7 +89,8 @@ services:
     hs-ai-worker:
         <<: *ai-runtime
         restart: unless-stopped
-        mem_limit: 1024m
+        # e5 model + torch take ~1.5 GB once loaded; at 1024m the kernel OOM-killed the worker on every job.
+        mem_limit: 2048m
         depends_on:
             hs-ai-service:
                 condition: service_healthy
