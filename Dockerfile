@@ -27,7 +27,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     MODEL_CACHE_DIR=/app/models_cache \
     HF_HOME=/app/models_cache/huggingface \
     OMP_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 \2
+    MKL_NUM_THREADS=1 \
     MALLOC_ARENA_MAX=2
 WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
