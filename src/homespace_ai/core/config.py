@@ -123,6 +123,15 @@ class Settings(BaseSettings):
     openai_rag_max_output_tokens: int = Field(default=4096, ge=64, le=32768, alias="OPENAI_RAG_MAX_OUTPUT_TOKENS")
     openai_tool_max_output_tokens: int = Field(default=4096, ge=64, le=32768, alias="OPENAI_TOOL_MAX_OUTPUT_TOKENS")
     openai_listing_max_output_tokens: int = Field(default=16384, ge=64, le=32768, alias="OPENAI_LISTING_MAX_OUTPUT_TOKENS")
+
+    # Jev (OpenCode, free model): typed scoring of competing rental requests. Off unless enabled and keyed.
+    jev_enabled: bool = Field(default=False, alias="JEV_ENABLED")
+    jev_api_url: str = Field(default="https://opencode.ai/inference/systemone/v1/systemone", min_length=1,
+                             alias="JEV_API_URL")
+    jev_model: str = Field(default="jev-1.13-free", min_length=1, alias="JEV_MODEL")
+    jev_api_key: SecretStr = Field(default=SecretStr(""), alias="JEV_API_KEY", repr=False)
+    jev_timeout_ms: int = Field(default=5000, ge=500, le=30000, alias="JEV_TIMEOUT_MS")
+    jev_max_requests_per_day: int = Field(default=100, ge=0, le=100000, alias="JEV_MAX_REQUESTS_PER_DAY")
     generation_temperature: float = Field(default=0.2, ge=0.0, le=1.0, alias="GENERATION_TEMPERATURE")
     generation_timeout_seconds: float = Field(default=90.0, ge=1.0, le=180.0, alias="GENERATION_TIMEOUT_SECONDS")
     ai_listing_max_results: int = Field(default=20, ge=1, le=50, alias="AI_LISTING_MAX_RESULTS")

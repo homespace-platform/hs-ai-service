@@ -6,6 +6,7 @@ import httpx
 import structlog
 from fastapi import FastAPI, HTTPException
 
+from homespace_ai.api.v1.rental_request_review import get_jev
 from homespace_ai.api.v1.router import router as api_router
 from homespace_ai.clients.gateway import GatewayApiClient
 from homespace_ai.core.config import get_settings
@@ -47,6 +48,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.gateway_client = GatewayApiClient(
             str(settings.gateway_base_url), settings.gateway_request_timeout_seconds
         )
+        jev_status = await get_jev(settings).check_key()
         logger.info(
             "service_started",
             service=settings.app_name,
@@ -54,6 +56,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             port=settings.port,
             eureka_host=registration.host,
             eureka_registered=application.state.eureka_registered,
+            jev=jev_status,
         )
         try:
             yield
@@ -125,4 +128,5 @@ async def readiness() -> dict[str, str]:
         "status": "READY",
         "service": settings.app_name,
         "eureka": "UP" if getattr(getattr(app.state, "eureka", None), "registered", False) else "DEGRADED",
+        "jev": get_jev(settings).status,  # informational: Jev off never fails readiness
     }
