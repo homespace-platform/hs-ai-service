@@ -196,16 +196,34 @@ async def test_jev_off_or_without_key_makes_no_call():
 
 
 @pytest.mark.asyncio
-async def test_jev_stops_for_good_on_payment_or_billed_cost_and_never_retries_429():
-    for response in (httpx.Response(402), httpx.Response(200, json=jev_reply({"R1": 1, "R2": 2}, cost=0.01))):
-        client, calls = jev_client(lambda r, response=response: response)
-        assert await client.rate_requests([req("a", "An", 3, 1), req("b", "Bình", 12, 1)]) is None
-        assert client.disabled_reason and not client.enabled
-        assert await client.rate_requests([req("c", "Chi", 6, 1), req("d", "Dũng", 9, 1)]) is None
-        assert len(calls) == 1
-    client, calls = jev_client(lambda r: httpx.Response(429, headers={"retry-after": "60"}))
+async def test_jev_stops_for_good_only_on_a_billed_answer():
+    client, calls = jev_client(lambda r: httpx.Response(200, json=jev_reply({"R1": 1, "R2": 2}, cost=0.01)))
     assert await client.rate_requests([req("a", "An", 3, 1), req("b", "Bình", 12, 1)]) is None
-    assert len(calls) == 1 and client.enabled
+    client._paused_until = 0  # even after any pause, billed stays off
+    assert client.status == "billed" and not client.enabled
+    assert await client.rate_requests([req("c", "Chi", 6, 1), req("d", "Dũng", 9, 1)]) is None and len(calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response, reason, seconds", [
+    (httpx.Response(429, headers={"retry-after": "60"}), "rate_limited", 60),
+    (httpx.Response(429), "rate_limited", 300),
+    (httpx.Response(429, headers={"retry-after": "99999"}), "rate_limited", 3600),
+    (httpx.Response(402), "payment_required", 3600),
+    (httpx.Response(403), "unauthorized", 3600),
+    (httpx.Response(503), "unreachable", 60),
+])
+async def test_quota_rate_limit_and_outages_pause_then_resume_by_themselves(response, reason, seconds):
+    import time
+    client, calls = jev_client(lambda r: response)
+    before = time.monotonic()
+    assert await client.rate_requests([req("a", "An", 3, 1), req("b", "Bình", 12, 1)]) is None
+    assert client.status == reason and not client.enabled
+    assert seconds - 1 <= client._paused_until - before <= seconds + 1
+    made = len(calls)  # 503 retries once; the others never retry
+    assert await client.rate_requests([req("c", "Chi", 6, 1), req("d", "Dũng", 9, 1)]) is None and len(calls) == made
+    client._paused_until = 0  # pause over
+    assert client.enabled and client.status != reason
 
 
 @pytest.mark.asyncio

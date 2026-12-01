@@ -34,6 +34,10 @@ GUIDE = (
 PHONE = re.compile(r"(?:\+?84|0)(?:[\s.\-]?\d){8,10}")
 EMAIL = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")
 CACHE_SIZE = 256
+# Free API, limits unknown: pause instead of hammering, then try again by itself. Callers fall back while paused.
+PAUSE_RATE_LIMITED_DEFAULT, PAUSE_RATE_LIMITED_MAX = 300, 3600
+PAUSE_ACCOUNT = 3600  # 401/402/403: key revoked, credit or free quota gone; re-check hourly
+PAUSE_UNREACHABLE = 60  # network errors or 5xx after the retry
 MODELS_URL = "https://opencode.ai/inference/v1/models"  # free: lists the models this key may use, 401 if revoked
 
 
@@ -84,11 +88,21 @@ def _parse_answer(kind: Any, answer: Any) -> dict[str, Any] | None:
     return None
 
 
+def _retry_after(value: str | None) -> float:
+    try:
+        seconds = float(value) if value else PAUSE_RATE_LIMITED_DEFAULT
+    except ValueError:  # HTTP-date form: not worth parsing, use the default
+        seconds = PAUSE_RATE_LIMITED_DEFAULT
+    return min(max(seconds, 30), PAUSE_RATE_LIMITED_MAX)
+
+
 class JevClient:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.settings = settings
         self.transport = transport
-        self.disabled_reason: str | None = None
+        self.disabled_reason: str | None = None  # permanent until restart: only a billed (non-free) answer
+        self._paused_until = 0.0
+        self._pause_reason: str | None = None
         self.key_status = "unchecked"
         self._day: date | None = None
         self._count = 0
@@ -97,7 +111,14 @@ class JevClient:
     @property
     def enabled(self) -> bool:
         return (self.settings.jev_enabled and bool(self.settings.jev_api_key.get_secret_value())
-                and self.disabled_reason is None)
+                and self.disabled_reason is None and not self._paused())
+
+    def _paused(self) -> bool:
+        return time.monotonic() < self._paused_until
+
+    def _pause(self, reason: str, seconds: float) -> None:
+        self._paused_until, self._pause_reason = time.monotonic() + seconds, reason
+        logger.warning("jev_paused", reason=reason, seconds=round(seconds))
 
     @property
     def status(self) -> str:
@@ -108,6 +129,8 @@ class JevClient:
             return "missing_key"
         if self.disabled_reason:
             return self.disabled_reason
+        if self._paused():
+            return self._pause_reason or "paused"
         if self._day in (None, date.today()) and self._count >= self.settings.jev_max_requests_per_day:
             return "daily_cap_reached"
         return self.key_status
@@ -128,7 +151,7 @@ class JevClient:
             logger.warning("jev_key_check_unreachable", error=type(error).__name__)
             return self.key_status
         if response.status_code in {401, 403}:
-            self.disabled_reason = "unauthorized"
+            self._pause("unauthorized", PAUSE_ACCOUNT)
             logger.error("jev_key_invalid", status=response.status_code)
         elif response.status_code != 200:
             self.key_status = "unknown"
@@ -215,14 +238,15 @@ class JevClient:
                     logger.warning("jev_server_error", status=status, attempt=attempt, latency_ms=latency)
                     continue
                 if status == 402:
-                    self.disabled_reason = "payment_required"
-                    logger.error("jev_disabled_payment_required")
+                    self._pause("payment_required", PAUSE_ACCOUNT)
                     return None
                 if status in {401, 403}:
-                    self.disabled_reason = "unauthorized"
-                    logger.error("jev_disabled_unauthorized", status=status)
+                    self._pause("unauthorized", PAUSE_ACCOUNT)
                     return None
-                if status != 200:  # 400/422 are our bug, 429 means quota: no retry either way
+                if status == 429:
+                    self._pause("rate_limited", _retry_after(response.headers.get("retry-after")))
+                    return None
+                if status != 200:  # 400/422 are our bug: no retry
                     logger.warning("jev_rejected", status=status, retry_after=response.headers.get("retry-after"))
                     return None
                 try:
@@ -238,6 +262,7 @@ class JevClient:
                     logger.error("jev_disabled_nonzero_cost", cost=cost)
                     return None
                 return data if isinstance(data, dict) else None
+        self._pause("unreachable", PAUSE_UNREACHABLE)
         return None
 
     @staticmethod
