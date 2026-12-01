@@ -235,7 +235,7 @@ async def test_worker_survives_core_down():
     client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
     w = worker(client, FakeJev(answers()))
     await w.tick()
-    assert w.status == "shadow:core_unreachable"
+    assert w.status == "shadow:core_unreachable:503"
 
 
 def test_decomposed_vietnamese_is_normalised_before_the_word_rules():

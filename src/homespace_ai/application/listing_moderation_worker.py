@@ -78,7 +78,9 @@ class ListingModerationWorker:
             response.raise_for_status()
             items = response.json().get("result") or []
         except (httpx.HTTPError, ValueError, AttributeError) as error:
-            self.last_tick = "core_unreachable"
+            # HTTP code (404 = old core, 401 = secret mismatch) or error type, so /health shows the cause
+            detail = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else type(error).__name__
+            self.last_tick = f"core_unreachable:{detail}"
             logger.warning("listing_moderation_queue_failed", error=type(error).__name__)
             return
         for item in items if isinstance(items, list) else []:
