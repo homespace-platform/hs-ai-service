@@ -1,4 +1,5 @@
 import asyncio
+import random
 import socket
 import uuid
 from urllib.parse import urlparse
@@ -121,3 +122,22 @@ class EurekaRegistration:
         while True:
             await asyncio.sleep(self._settings.eureka_heartbeat_interval_seconds)
             await self.heartbeat()
+
+
+async def resolve_app_url(client: httpx.AsyncClient, settings: Settings, app: str) -> str | None:
+    """Base URL (http://ip:port) of one UP instance of `app`, or None when Eureka lists none. Raises httpx.HTTPError."""
+    eureka = urlparse(str(settings.eureka_client_service_url))
+    root = f"{eureka.scheme}://{eureka.netloc}{eureka.path.rstrip('/')}"
+    response = await client.get(f"{root}/apps/{app}", headers={"Accept": "application/json"})
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    raw = (response.json().get("application") or {}).get("instance")
+    urls = []
+    for instance in raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []:
+        port = instance.get("port")
+        port = port.get("$") if isinstance(port, dict) else port
+        host = instance.get("ipAddr") or instance.get("hostName")
+        if instance.get("status") == "UP" and host and port:
+            urls.append(f"http://{host}:{port}")
+    return random.choice(urls) if urls else None

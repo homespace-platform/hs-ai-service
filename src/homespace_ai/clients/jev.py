@@ -59,6 +59,31 @@ def build_state(items: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, 
     return {"requests": rows}, refs
 
 
+def _unit(value: Any) -> float | None:
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1 else None
+
+
+def _parse_answer(kind: Any, answer: Any) -> dict[str, Any] | None:
+    if not isinstance(answer, dict) or answer.get("type", kind) != kind:
+        return None
+    if kind == "noul":
+        noul = _unit(answer.get("noul"))
+        return None if noul is None else {"noul": noul}
+    confidence = _unit(answer.get("confidence")) or 0.0
+    if kind == "choice":
+        choice, probabilities = answer.get("choice"), answer.get("probabilities")
+        if not isinstance(choice, str):
+            return None
+        return {"choice": choice, "confidence": confidence,
+                "probabilities": probabilities if isinstance(probabilities, dict) else {}}
+    if kind == "score":
+        score = answer.get("score")
+        if not isinstance(score, int | float) or isinstance(score, bool):
+            return None
+        return {"score": float(score), "confidence": confidence}
+    return None
+
+
 class JevClient:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.settings = settings
@@ -67,7 +92,7 @@ class JevClient:
         self.key_status = "unchecked"
         self._day: date | None = None
         self._count = 0
-        self._cache: dict[str, dict[str, dict[str, float]]] = {}
+        self._cache: dict[str, Any] = {}
 
     @property
     def enabled(self) -> bool:
@@ -147,6 +172,30 @@ class JevClient:
             if len(self._cache) >= CACHE_SIZE:
                 self._cache.pop(next(iter(self._cache)))
             self._cache[key] = result
+        return result
+
+    async def ask(self, state: str, questions: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any] | None] | None:
+        """Generic typed questions over a text `state`: {questionId: parsed answer, or None when that answer is unusable}.
+
+        None as a whole means Jev is off, over quota or failing, so the caller must not act on it.
+        """
+        if not self.enabled:
+            return None
+        body = {"model": self.settings.jev_model, "state": state, "questions": questions}
+        key = hashlib.sha256(json.dumps(["ask", body], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        if key in self._cache:
+            return self._cache[key]
+        if not self._take_quota():
+            logger.warning("jev_daily_cap_reached", cap=self.settings.jev_max_requests_per_day)
+            return None
+        data = await self._post(body)
+        if data is None:
+            return None
+        answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+        result = {qid: _parse_answer(question.get("type"), answers.get(qid)) for qid, question in questions.items()}
+        if len(self._cache) >= CACHE_SIZE:
+            self._cache.pop(next(iter(self._cache)))
+        self._cache[key] = result
         return result
 
     async def _post(self, body: dict[str, Any]) -> dict[str, Any] | None:

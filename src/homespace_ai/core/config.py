@@ -132,6 +132,10 @@ class Settings(BaseSettings):
     jev_api_key: SecretStr = Field(default=SecretStr(""), alias="JEV_API_KEY", repr=False)
     jev_timeout_ms: int = Field(default=5000, ge=500, le=30000, alias="JEV_TIMEOUT_MS")
     jev_max_requests_per_day: int = Field(default=100, ge=0, le=100000, alias="JEV_MAX_REQUESTS_PER_DAY")
+    # AI listing moderation worker (API process): off, shadow (post verdicts, never auto-apply) or auto.
+    listing_ai_review_mode: Literal["off", "shadow", "auto"] = Field(default="off", alias="LISTING_AI_REVIEW_MODE")
+    listing_ai_review_interval_seconds: int = Field(default=60, ge=10, le=3600,
+                                                    alias="LISTING_AI_REVIEW_INTERVAL_SECONDS")
     generation_temperature: float = Field(default=0.2, ge=0.0, le=1.0, alias="GENERATION_TEMPERATURE")
     generation_timeout_seconds: float = Field(default=90.0, ge=1.0, le=180.0, alias="GENERATION_TIMEOUT_SECONDS")
     ai_listing_max_results: int = Field(default=20, ge=1, le=50, alias="AI_LISTING_MAX_RESULTS")

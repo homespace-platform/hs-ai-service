@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 
 from homespace_ai.api.v1.rental_request_review import get_jev
 from homespace_ai.api.v1.router import router as api_router
+from homespace_ai.application.listing_moderation_worker import ListingModerationWorker
 from homespace_ai.clients.gateway import GatewayApiClient
 from homespace_ai.core.config import get_settings
 from homespace_ai.core.database import engine
@@ -49,6 +50,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             str(settings.gateway_base_url), settings.gateway_request_timeout_seconds
         )
         jev_status = await get_jev(settings).check_key()
+        moderation_task = None
+        if settings.listing_ai_review_mode != "off":
+            application.state.listing_moderation = ListingModerationWorker(settings, get_jev(settings), eureka_http)
+            moderation_task = asyncio.create_task(application.state.listing_moderation.run())
         logger.info(
             "service_started",
             service=settings.app_name,
@@ -61,11 +66,14 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            heartbeat_task.cancel()
-            try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
+            for task in (heartbeat_task, moderation_task):
+                if task is None:
+                    continue
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
             await application.state.gateway_client.aclose()
             await conversation_repository.close()
             get_conversation_repository.cache_clear()
@@ -129,4 +137,5 @@ async def readiness() -> dict[str, str]:
         "service": settings.app_name,
         "eureka": "UP" if getattr(getattr(app.state, "eureka", None), "registered", False) else "DEGRADED",
         "jev": get_jev(settings).status,  # informational: Jev off never fails readiness
+        "listingAiReview": getattr(getattr(app.state, "listing_moderation", None), "status", "off"),  # informational
     }
