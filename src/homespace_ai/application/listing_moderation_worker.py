@@ -13,7 +13,8 @@ from urllib.parse import quote
 import httpx
 import structlog
 
-from homespace_ai.application.listing_moderation import CATEGORIES, QUESTIONS, decide, hard_rules, moderation_state
+from homespace_ai.application.listing_moderation import (CATEGORIES, QUESTIONS, decide, hard_rules, moderation_state,
+                                                         rules_verdict)
 from homespace_ai.clients.jev import JevClient
 from homespace_ai.core.config import Settings
 from homespace_ai.discovery.eureka import resolve_app_url
@@ -95,7 +96,7 @@ class ListingModerationWorker:
             return
         reasons = hard_rules(item, await asyncio.to_thread(self.estimate, item))
         if reasons:  # a failed hard rule saves the Jev quota
-            verdict, model = ("MANUAL", reasons), "rules"
+            verdict, model = rules_verdict(reasons), "rules"
         else:
             verdict = decide(item.get("category"), await self.jev.ask(moderation_state(item), QUESTIONS))
             model = self.settings.jev_model

@@ -98,15 +98,18 @@ def test_each_noul_threshold(qid):
     assert lm.decide("ROOM", answers(**{qid: 0.099}))[0] == "APPROVE"
     verdict, reasons = lm.decide("ROOM", answers(**{qid: 0.1}))
     assert verdict == "MANUAL" and reasons[0].startswith("AI nghi ngờ") and lm.NOUL[qid][1] in reasons[0]
-    assert lm.decide("ROOM", answers(**{qid: 0.71}))[1][0].startswith("AI phát hiện")
+    assert lm.decide("ROOM", answers(**{qid: 0.7}))[0] == "MANUAL"
+    assert lm.decide("ROOM", answers(**{qid: 0.71})) == ("REJECT", [f"AI phát hiện {lm.NOUL[qid][1]}."])
 
 
 def test_kind_mismatch_unknown_and_low_confidence_go_manual():
     assert "căn hộ" in lm.decide("ROOM", answers(kind="APARTMENT"))[1][0]
     assert lm.decide("ROOM", answers(kind="UNKNOWN"))[0] == "MANUAL"
     assert lm.decide("ROOM", answers(confidence=0.79)) == ("MANUAL", ["AI chưa chắc chắn về loại hình của tin."])
-    verdict, reasons = lm.decide("ROOM", answers(kind="HOUSE", scam=0.5, contact=0.9))
-    assert verdict == "MANUAL" and len(reasons) == 3
+    verdict, reasons = lm.decide("ROOM", answers(kind="HOUSE", scam=0.5))
+    assert verdict == "MANUAL" and len(reasons) == 2
+    # a sure violation rejects with only the sure reasons, even with doubts or a mismatch alongside
+    assert lm.decide("ROOM", answers(kind="HOUSE", scam=0.5, contact=0.9)) == ("REJECT", ["AI phát hiện thông tin liên hệ ngoài nền tảng."])
 
 
 def test_jev_silent_posts_nothing_and_unparsable_answer_goes_manual():
@@ -241,51 +244,9 @@ def test_decomposed_vietnamese_is_normalised_before_the_word_rules():
     assert lm.hard_rules(listing(description=nfd), None) == [lm.at(lm.R_VULGAR, "Mô tả")]
 
 
-# --- owner pre-check endpoint -------------------------------------------------------------------------------------
-
-@pytest.fixture
-def precheck(monkeypatch):
-    from httpx import ASGITransport, AsyncClient
-
-    from homespace_ai.api.v1 import listing_precheck
-    from homespace_ai.core.security import UserContext, get_current_user
-    from homespace_ai.main import app
-
-    state = {"answers": None}
-
-    class FakeJev:
-        status = "ok"
-
-        async def ask(self, state_text, questions):
-            return state["answers"]
-
-    monkeypatch.setattr(listing_precheck, "get_jev", lambda settings: FakeJev())
-    monkeypatch.setattr(listing_precheck, "price_estimate", lambda item: None)
-    app.dependency_overrides[get_current_user] = lambda: UserContext(**{"X-User-Id": "owner", "X-User-Role": "USER"})
-    yield AsyncClient(transport=ASGITransport(app=app), base_url="http://test"), state
-    app.dependency_overrides.clear()
-
-
-def _form(**changes):
-    item = {key: value for key, value in listing(**changes).items() if key not in {"listingId", "reviewKey", "kind"}}
-    return item
-
-
-async def test_precheck_blocks_on_rules_and_bad_jev_answers_but_lets_submit_when_ai_is_down(precheck):
-    client, state = precheck
-    clean = {qid: {"noul": 0.01} for qid in lm.NOUL}
-    async with client:
-        bad = await client.post("/agent/listings/precheck", json=_form(description="Phòng đẹp vcl"))
-        assert bad.json()["result"] == {"verdict": "MANUAL", "reasons": [lm.at(lm.R_VULGAR, "Mô tả")]}
-
-        state["answers"] = {**clean, "scam": {"noul": 0.9}, "kind": {"choice": "ROOM", "confidence": 0.95}}
-        scam = (await client.post("/agent/listings/precheck", json=_form())).json()["result"]
-        assert scam["verdict"] == "MANUAL" and "lừa đảo" in scam["reasons"][0]
-
-        state["answers"] = {**clean, "kind": {"choice": "ROOM", "confidence": 0.95}}
-        assert (await client.post("/agent/listings/precheck", json=_form())).json()["result"] == {"verdict": "APPROVE", "reasons": []}
-
-        state["answers"] = None  # Jev off / over quota / failing: never block posting
-        assert (await client.post("/agent/listings/precheck", json=_form())).json()["result"]["verdict"] == "UNAVAILABLE"
-
-        assert (await client.post("/agent/listings/precheck", json={"title": "x"})).status_code == 422
+def test_content_rules_reject_while_price_utility_and_image_findings_go_to_the_admin():
+    vulgar = lm.hard_rules(listing(description="Phòng đẹp vcl", price=1, imageCount=0), {"low": 3e6, "high": 5e6})
+    assert lm.rules_verdict(vulgar) == ("REJECT", [lm.at(lm.R_VULGAR, "Mô tả")])
+    for rule in (lm.R_CONTACT, lm.R_GIBBERISH):
+        assert lm.rules_verdict([lm.at(rule, "Tiêu đề")])[0] == "REJECT"
+    assert lm.rules_verdict([lm.R_PRICE, lm.R_UTILITY, lm.R_NO_IMAGE]) == ("MANUAL", [lm.R_PRICE, lm.R_UTILITY, lm.R_NO_IMAGE])

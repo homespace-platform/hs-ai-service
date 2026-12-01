@@ -124,6 +124,17 @@ def hard_rules(item: dict[str, Any], estimate: dict[str, Any] | None) -> list[st
     return reasons
 
 
+# Clear content violations reject the listing (owner fixes and resubmits, no posting slot used). Price, utility and
+# missing-image findings may be honest mistakes or unusual units, so those go to the admin instead.
+REJECT_RULES = (R_CONTACT, R_GIBBERISH, R_VULGAR)
+
+
+def rules_verdict(reasons: list[str]) -> tuple[str, list[str]]:
+    """REJECT with only the content reasons when any content rule failed, else MANUAL with all reasons."""
+    content = [reason for reason in reasons if reason.startswith(tuple(rule[:-1] for rule in REJECT_RULES))]
+    return ("REJECT", content) if content else ("MANUAL", reasons)
+
+
 def moderation_state(item: dict[str, Any]) -> str:
     """Compact JSON text for Jev: listing content only, no ids, owner data or the declared category."""
     facts = {key: item.get(key) for key in STATE_FIELDS if item.get(key) not in (None, "", [], {})}
@@ -133,17 +144,18 @@ def moderation_state(item: dict[str, Any]) -> str:
 
 
 def decide(category: Any, answers: dict[str, dict[str, Any] | None] | None) -> tuple[str, list[str]] | None:
-    """(verdict, reasons) from Jev's answers; None when Jev did not answer (post nothing, retry later)."""
+    """(verdict, reasons) from Jev's answers; None when Jev did not answer (post nothing, retry later).
+
+    REJECT only when Jev is sure (noul > NOUL_SURE) of a violation; doubts and category mismatches go to the admin."""
     if answers is None:
         return None
     kind = answers.get("kind")
     if kind is None or any(answers.get(qid) is None for qid in NOUL):  # quality is informational only
         return "MANUAL", [R_AI_FAILED]
-    reasons = []
-    for qid, (_, label) in NOUL.items():
-        noul = answers[qid]["noul"]
-        if noul >= NOUL_MAX:
-            reasons.append(f"{'AI phát hiện' if noul > NOUL_SURE else 'AI nghi ngờ'} {label}.")
+    sure = [f"AI phát hiện {label}." for qid, (_, label) in NOUL.items() if answers[qid]["noul"] > NOUL_SURE]
+    if sure:
+        return "REJECT", sure
+    reasons = [f"AI nghi ngờ {label}." for qid, (_, label) in NOUL.items() if answers[qid]["noul"] >= NOUL_MAX]
     if kind["choice"] == "UNKNOWN":
         reasons.append("AI không xác định được loại hình của tin.")
     elif kind["choice"] != category:
