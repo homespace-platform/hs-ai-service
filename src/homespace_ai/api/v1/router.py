@@ -5,6 +5,7 @@ from homespace_ai.api.v1.agent_ask import router as agent_ask_router
 from homespace_ai.api.v1.agent_conversations import router as agent_conversations_router
 from homespace_ai.api.v1.guest_agent import router as guest_agent_router
 from homespace_ai.api.v1.price import router as price_router
+from homespace_ai.api.v1.listing_precheck import router as listing_precheck_router
 from homespace_ai.api.v1.rental_request_review import router as rental_request_review_router
 from homespace_ai.core.api_response import ApiResponse
 from homespace_ai.core.security import UserContext, get_current_user
@@ -16,6 +17,7 @@ router.include_router(agent_conversations_router)
 router.include_router(guest_agent_router)
 router.include_router(price_router)
 router.include_router(rental_request_review_router)
+router.include_router(listing_precheck_router)
 
 
 @router.get("/ping", tags=["Health"])

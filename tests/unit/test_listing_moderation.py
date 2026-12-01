@@ -32,8 +32,8 @@ def test_clean_listing_passes_every_hard_rule():
                                   "84912345678", "mail an@gmail.com", "xem https://x.vn", "www.nha.com",
                                   "Zalo em nhé", "inbox facebook", "fb.com/an"])
 def test_r1_contact_details_in_any_free_text(text):
-    assert lm.hard_rules(listing(description=text), None) == [lm.R_CONTACT]
-    assert lm.R_CONTACT in lm.hard_rules(listing(policyNotes={"pets": text}), None)
+    assert lm.hard_rules(listing(description=text), None) == [lm.at(lm.R_CONTACT, "Mô tả")]
+    assert lm.at(lm.R_CONTACT, "Nội quy & chính sách") in lm.hard_rules(listing(policyNotes={"pets": text}), None)
 
 
 def test_r1_prices_and_codes_are_not_phones():
@@ -42,7 +42,7 @@ def test_r1_prices_and_codes_are_not_phones():
 
 @pytest.mark.parametrize("text", ["aaaaaaaa", "Phòng đẹppppp", "ababababab", "hahaha haha"])
 def test_r2_gibberish(text):
-    assert lm.hard_rules(listing(title=text), None) == [lm.R_GIBBERISH]
+    assert lm.hard_rules(listing(title=text), None) == [lm.at(lm.R_GIBBERISH, "Tiêu đề")]
 
 
 def test_r3_price_far_from_estimate_and_skipped_without_estimate():
@@ -57,6 +57,21 @@ def test_r4_utility_rates_only_when_per_unit():
     assert lm.hard_rules(listing(electricity={"mode": "PER_KWH", "rate": 4001}), None) == [lm.R_UTILITY]
     assert lm.hard_rules(listing(water={"mode": "PER_M3", "rate": 40001}), None) == [lm.R_UTILITY]
     assert lm.hard_rules(listing(water={"mode": "PER_PERSON_MONTH", "rate": 100000}, electricity=None), None) == []
+
+
+@pytest.mark.parametrize("text", ["Chủ nhà đéo tiếp khách nghèo", "Phòng đẹp vcl", "ĐỊT mẹ ồn ào"])
+def test_vulgar_words_are_caught_without_jev(text):
+    assert lm.hard_rules(listing(description=text), None) == [lm.at(lm.R_VULGAR, "Mô tả")]
+
+
+def test_vulgar_rule_ignores_normal_words_that_contain_the_letters():
+    for text in ["Phòng có lồng chim, gần chợ Đụn", "Cửa cuốn điện, đều đặn dọn rác", "Gần đình Điếm, cặp sách để kệ"]:
+        assert not any(r.startswith(lm.R_VULGAR[:-1]) for r in lm.hard_rules(listing(description=text), None)), text
+
+
+def test_reasons_name_every_offending_field_once():
+    item = listing(title="Phòng đẹp vcl", description="đéo tiếp", assets=[{"name": "Quạt", "note": "vcl"}, {"name": "vkl"}])
+    assert lm.hard_rules(item, None) == ["Nội dung có từ ngữ thô tục, phản cảm (ở: Tiêu đề, Mô tả, Tài sản bàn giao)."]
 
 
 def test_r5_no_image_and_defensive_nulls():
@@ -218,3 +233,59 @@ async def test_worker_survives_core_down():
     w = worker(client, FakeJev(answers()))
     await w.tick()
     assert w.status == "shadow:core_unreachable"
+
+
+def test_decomposed_vietnamese_is_normalised_before_the_word_rules():
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", "Phòng đẹp, ai chê thì đéo tiếp")
+    assert lm.hard_rules(listing(description=nfd), None) == [lm.at(lm.R_VULGAR, "Mô tả")]
+
+
+# --- owner pre-check endpoint -------------------------------------------------------------------------------------
+
+@pytest.fixture
+def precheck(monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+
+    from homespace_ai.api.v1 import listing_precheck
+    from homespace_ai.core.security import UserContext, get_current_user
+    from homespace_ai.main import app
+
+    state = {"answers": None}
+
+    class FakeJev:
+        status = "ok"
+
+        async def ask(self, state_text, questions):
+            return state["answers"]
+
+    monkeypatch.setattr(listing_precheck, "get_jev", lambda settings: FakeJev())
+    monkeypatch.setattr(listing_precheck, "price_estimate", lambda item: None)
+    app.dependency_overrides[get_current_user] = lambda: UserContext(**{"X-User-Id": "owner", "X-User-Role": "USER"})
+    yield AsyncClient(transport=ASGITransport(app=app), base_url="http://test"), state
+    app.dependency_overrides.clear()
+
+
+def _form(**changes):
+    item = {key: value for key, value in listing(**changes).items() if key not in {"listingId", "reviewKey", "kind"}}
+    return item
+
+
+async def test_precheck_blocks_on_rules_and_bad_jev_answers_but_lets_submit_when_ai_is_down(precheck):
+    client, state = precheck
+    clean = {qid: {"noul": 0.01} for qid in lm.NOUL}
+    async with client:
+        bad = await client.post("/agent/listings/precheck", json=_form(description="Phòng đẹp vcl"))
+        assert bad.json()["result"] == {"verdict": "MANUAL", "reasons": [lm.at(lm.R_VULGAR, "Mô tả")]}
+
+        state["answers"] = {**clean, "scam": {"noul": 0.9}, "kind": {"choice": "ROOM", "confidence": 0.95}}
+        scam = (await client.post("/agent/listings/precheck", json=_form())).json()["result"]
+        assert scam["verdict"] == "MANUAL" and "lừa đảo" in scam["reasons"][0]
+
+        state["answers"] = {**clean, "kind": {"choice": "ROOM", "confidence": 0.95}}
+        assert (await client.post("/agent/listings/precheck", json=_form())).json()["result"] == {"verdict": "APPROVE", "reasons": []}
+
+        state["answers"] = None  # Jev off / over quota / failing: never block posting
+        assert (await client.post("/agent/listings/precheck", json=_form())).json()["result"]["verdict"] == "UNAVAILABLE"
+
+        assert (await client.post("/agent/listings/precheck", json={"title": "x"})).status_code == 422
