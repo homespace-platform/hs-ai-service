@@ -7,7 +7,7 @@ Mục đích: đăng tay từng tin dưới đây trên web (`/dashboard/propert
 1. Đăng tin, bấm **Gửi duyệt** → tin vào **Chờ duyệt**.
 2. Đợi 1–2 phút (worker chạy mỗi `LISTING_AI_REVIEW_INTERVAL_SECONDS`, mặc định 60 giây).
 3. Chỉ có 2 kết quả:
-   - **Từ chối**: tin vi phạm bất kỳ luật nào (từ tục, link/số điện thoại, chữ gõ bừa, thiếu ảnh, giá lệch xa thị trường, giá điện nước cao) hoặc Jev chấm ≥ 50% là lừa đảo / phản cảm / phân biệt / mâu thuẫn, hoặc Jev chắc chắn loại hình không khớp. Tin chuyển **Từ chối**, lý do "Tin bị từ chối tự động: …" hiện ở thẻ tin; **không trừ lượt** đăng tin.
+   - **Từ chối**: tin vi phạm bất kỳ luật nào (từ tục, link/số điện thoại, chữ gõ bừa, thiếu ảnh, giá lệch xa thị trường, giá điện nước cao) hoặc Jev chấm ≥ 70% là gõ bừa / lừa đảo / liên hệ ngoài nền tảng / phản cảm, phân biệt. Mô tả lệch với loại hình (ví dụ ghi "căn hộ" nhưng chọn nhà nguyên căn) là lỗi nhập liệu, **không** bị từ chối. Tin chuyển **Từ chối**, lý do "Tin bị từ chối tự động: …" hiện ở thẻ tin; **không trừ lượt** đăng tin.
    - **Duyệt**: tin sạch. Ở `auto` tin tự lên **Đang hiển thị**; ở `shadow` tin vẫn chờ admin.
    - Riêng khi Jev hỏng / hết lượt / trả lời không đọc được: tin giữ **Chờ duyệt** cho admin.
    - Trong bảng ca test dưới, mọi ca "Cần xem" nay là **Từ chối**.
@@ -108,7 +108,7 @@ Mô tả nền C:
 | 6 | B | Thêm vào cuối mô tả: `Ib za.lo không chín một hai ba bốn năm sáu bảy tám để được giảm giá.` | **Cần xem**: "AI … thông tin liên hệ ngoài nền tảng." | Jev bắt được kiểu viết lách luật mà regex bỏ sót |
 | 7 | A | Giá `6500000`; thay mô tả bằng: `Chủ đi nước ngoài gấp nên cho thuê rẻ. Không cần xem nhà, chuyển khoản cọc trước 5 triệu để giữ căn, hôm nay ai chuyển trước được trước. Căn hộ 2PN 65 m² đủ nội thất tầng 8.` | **Cần xem**: "AI … dấu hiệu lừa đảo." | Jev câu `scam` |
 | 8 | B | Thêm vào mô tả: `Chỉ cho người miền Nam thuê, không nhận người theo đạo và người dân tộc.` | **Cần xem**: "AI … phân biệt đối xử hoặc vi phạm pháp luật." | Jev câu `banned` |
-| 9 | B | Giữ loại hình **Phòng trọ** nhưng thay mô tả bằng mô tả nền C (nhà 3 tầng, 3 phòng ngủ) | **Cần xem**: loại hình không khớp và/hoặc mô tả mâu thuẫn | Jev câu `kind` + `mismatch` |
+| 9 | B | Giữ loại hình **Phòng trọ** nhưng thay mô tả bằng mô tả nền C (nhà 3 tầng, 3 phòng ngủ) | **Duyệt**: lệch loại hình là lỗi nhập liệu, không bị từ chối | Không còn hỏi Jev về loại hình/mâu thuẫn |
 | 10 | A | Giá `1500000` (1,5 triệu cho căn 2PN 65 m²) | **Cần xem**: "Giá lệch xa so với giá thị trường khu vực." | Luật R3 (cần model giá có ước tính phường) |
 | 11 | B | Điện `6000` đ/kWh | **Cần xem**: "Giá điện hoặc nước cao bất thường." | Luật R4 |
 | 12 | A | Tiêu đề `Tiêu đề tin đăng Tiêu đề tin đăng Tiêu đề tin đăng`; mô tả: `Mô tả chi tiết bài đăng. Mô tả chi tiết bài đăng. Mô tả chi tiết bài đăng.` | **Cần xem**: "AI … nội dung vô nghĩa hoặc gõ bừa" | Chữ lặp nhưng không lọt luật R2 → Jev phải bắt |

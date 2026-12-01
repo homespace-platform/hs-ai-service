@@ -82,36 +82,33 @@ def test_r5_no_image_and_defensive_nulls():
 
 # --- decision table -----------------------------------------------------------------------------------------------
 
-def answers(kind="ROOM", confidence=0.9, **nouls):
+def answers(**nouls):
     result = {qid: {"noul": nouls.get(qid, 0.02)} for qid in lm.NOUL}
-    result["kind"] = {"choice": kind, "confidence": confidence, "probabilities": {}}
     result["quality"] = None  # informational only
     return result
 
 
 def test_approve_only_when_every_check_is_clean():
-    assert lm.decide("ROOM", answers()) == ("APPROVE", [])
+    assert lm.decide(answers()) == ("APPROVE", [])
 
 
 @pytest.mark.parametrize("qid", list(lm.NOUL))
 def test_each_noul_threshold(qid):
-    assert lm.decide("ROOM", answers(**{qid: 0.49}))[0] == "APPROVE"
-    assert lm.decide("ROOM", answers(**{qid: 0.5})) == ("REJECT", [f"AI phát hiện {lm.NOUL[qid][1]}."])
+    assert lm.decide(answers(**{qid: 0.69}))[0] == "APPROVE"
+    assert lm.decide(answers(**{qid: 0.7})) == ("REJECT", [f"AI phát hiện {lm.NOUL[qid][1]}."])
 
 
-def test_confident_kind_mismatch_rejects_while_unsure_or_unknown_approves():
-    verdict, reasons = lm.decide("ROOM", answers(kind="APARTMENT"))
-    assert verdict == "REJECT" and "căn hộ" in reasons[0]
-    assert lm.decide("ROOM", answers(kind="UNKNOWN"))[0] == "APPROVE"
-    assert lm.decide("ROOM", answers(kind="HOUSE", confidence=0.79))[0] == "APPROVE"
-    verdict, reasons = lm.decide("ROOM", answers(kind="HOUSE", scam=0.5))
+def test_only_real_violations_are_asked_and_several_reasons_are_kept():
+    # Wording vs form mismatches (e.g. "căn hộ" filed as a house) are data-entry slips, not violations.
+    assert set(lm.NOUL) == {"gibberish", "scam", "contact", "banned"} and "kind" not in lm.QUESTIONS
+    verdict, reasons = lm.decide(answers(scam=0.8, contact=0.9))
     assert verdict == "REJECT" and len(reasons) == 2
 
 
 def test_jev_silent_posts_nothing_and_unparsable_answer_goes_manual():
-    assert lm.decide("ROOM", None) is None
-    assert lm.decide("ROOM", {}) == ("MANUAL", [lm.R_AI_FAILED])
-    assert lm.decide("ROOM", {**answers(), "scam": None}) == ("MANUAL", [lm.R_AI_FAILED])
+    assert lm.decide(None) is None
+    assert lm.decide({}) == ("MANUAL", [lm.R_AI_FAILED])
+    assert lm.decide({**answers(), "scam": None}) == ("MANUAL", [lm.R_AI_FAILED])
 
 
 def test_state_is_text_without_ids_or_declared_category():

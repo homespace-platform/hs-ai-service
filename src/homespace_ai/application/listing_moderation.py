@@ -8,11 +8,9 @@ import re
 import unicodedata
 from typing import Any
 
-from homespace_ai.pricing.area_reference import CATEGORY_NAME
-
 CATEGORIES = ["ROOM", "APARTMENT", "HOUSE"]  # active ListingCategory values in core (OFFICE/COMMERCIAL_SPACE are legacy)
-NOUL_REJECT = 0.5  # a noul at or above this rejects; below it the check passes
-KIND_MIN_CONFIDENCE = 0.8
+# Reject only when Jev is fairly sure: a wrong rejection costs an honest owner more than a rare miss costs us.
+NOUL_REJECT = 0.7
 ELECTRICITY_MAX = 4000  # đ/kWh
 WATER_MAX = 40000  # đ/m3
 
@@ -44,16 +42,9 @@ NOUL = {
     "banned": ("Tin có phân biệt vùng miền, tôn giáo, giới tính, dân tộc; có lời lẽ thô tục, xúc phạm, khiêu dâm, phản "
                "cảm; hoặc nội dung vi phạm pháp luật không?",
                "nội dung phản cảm, phân biệt đối xử hoặc vi phạm pháp luật"),
-    "mismatch": ("Mô tả có mâu thuẫn với thông số của tin (loại hình, diện tích, số phòng, giá) không?",
-                 "mô tả mâu thuẫn với thông số của tin"),
 }
 QUESTIONS: dict[str, dict[str, Any]] = {
     **{qid: {"type": "noul", "instructions": GUARD + text} for qid, (text, _) in NOUL.items()},
-    "kind": {"type": "choice", "instructions": GUARD + "Theo nội dung và thông số, tin này thuộc loại hình nào?",
-             "criteria": {"ROOM": "Phòng trọ, phòng cho thuê trong nhà hoặc khu trọ",
-                          "APARTMENT": "Căn hộ chung cư, căn hộ dịch vụ",
-                          "HOUSE": "Nhà nguyên căn, nhà phố, nhà riêng",
-                          "UNKNOWN": "Không xác định được"}},
     "quality": {"type": "score", "instructions": GUARD + "Tin mô tả đầy đủ, rõ ràng tới mức nào?",
                 "criteria": ["Sơ sài", "Tạm", "Đủ", "Tốt"]},
 }
@@ -136,18 +127,14 @@ def moderation_state(item: dict[str, Any]) -> str:
     return json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
 
 
-def decide(category: Any, answers: dict[str, dict[str, Any] | None] | None) -> tuple[str, list[str]] | None:
+def decide(answers: dict[str, dict[str, Any] | None] | None) -> tuple[str, list[str]] | None:
     """(verdict, reasons) from Jev's answers; None when Jev did not answer (post nothing, retry later).
 
-    Only two outcomes: REJECT with reasons or APPROVE. MANUAL is left for an unreadable answer (AI broken)."""
+    Only real violations reject; wording that disagrees with the form (e.g. "căn hộ" filed as a house) is a data-entry
+    slip, not a violation, so it is not asked. MANUAL is left for an unreadable answer (AI broken)."""
     if answers is None:
         return None
-    kind = answers.get("kind")
-    if kind is None or any(answers.get(qid) is None for qid in NOUL):  # quality is informational only
+    if any(answers.get(qid) is None for qid in NOUL):  # quality is informational only
         return "MANUAL", [R_AI_FAILED]
     reasons = [f"AI phát hiện {label}." for qid, (_, label) in NOUL.items() if answers[qid]["noul"] >= NOUL_REJECT]
-    # Only a confident, definite mismatch rejects; an unsure or UNKNOWN guess is not held against the owner.
-    if kind["choice"] not in ("UNKNOWN", category) and kind["confidence"] >= KIND_MIN_CONFIDENCE:
-        guess = CATEGORY_NAME.get(kind["choice"], kind["choice"])
-        reasons.append(f"AI cho rằng loại hình không khớp với tin (AI đoán là {guess[:40]}).")
     return ("REJECT", reasons) if reasons else ("APPROVE", [])

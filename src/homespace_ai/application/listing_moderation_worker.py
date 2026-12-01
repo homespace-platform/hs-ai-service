@@ -109,7 +109,7 @@ class ListingModerationWorker:
         if reasons:  # a failed hard rule saves the Jev quota
             verdict, model = rules_verdict(reasons), "rules"
         else:
-            verdict = decide(item.get("category"), await self.jev.ask(moderation_state(item), QUESTIONS))
+            verdict = decide(await self.jev.ask(moderation_state(item), QUESTIONS))
             model = self.settings.jev_model
             if verdict is None:
                 logger.info("listing_moderation_skipped", listingId=listing_id, jev=self.jev.status)
