@@ -11,13 +11,9 @@ from typing import Any
 CATEGORIES = ["ROOM", "APARTMENT", "HOUSE"]  # active ListingCategory values in core (OFFICE/COMMERCIAL_SPACE are legacy)
 # Reject only when Jev is fairly sure: a wrong rejection costs an honest owner more than a rare miss costs us.
 NOUL_REJECT = 0.7
-ELECTRICITY_MAX = 4000  # đ/kWh
-WATER_MAX = 40000  # đ/m3
 
 R_CONTACT = "Nội dung có thông tin liên hệ ngoài nền tảng."
 R_GIBBERISH = "Nội dung có chữ gõ bừa, không đọc được."
-R_PRICE = "Giá lệch xa so với giá thị trường khu vực."
-R_UTILITY = "Giá điện hoặc nước cao bất thường."
 R_NO_IMAGE = "Tin chưa có ảnh."
 R_VULGAR = "Nội dung có từ ngữ thô tục, phản cảm."
 R_AI_FAILED = "AI không đánh giá được tin này."
@@ -99,16 +95,7 @@ def hard_rules(item: dict[str, Any], estimate: dict[str, Any] | None) -> list[st
         labels = list(dict.fromkeys(label for label, text in texts if failed(text)))
         if labels:
             reasons.append(at(reason, *labels))
-    price, low, high = (_number(item.get("price")), _number((estimate or {}).get("low")),
-                        _number((estimate or {}).get("high")))
-    if price is not None and low is not None and high is not None and not 0.5 * low <= price <= 2 * high:
-        reasons.append(R_PRICE)
-    electricity, water = item.get("electricity"), item.get("water")
-    electricity_rate = _number(electricity.get("rate")) if isinstance(electricity, dict) else None
-    water_rate = _number(water.get("rate")) if isinstance(water, dict) else None
-    if ((electricity_rate is not None and electricity.get("mode") == "PER_KWH" and electricity_rate > ELECTRICITY_MAX)
-            or (water_rate is not None and water.get("mode") == "PER_M3" and water_rate > WATER_MAX)):
-        reasons.append(R_UTILITY)
+    # Content only: price and utility numbers are the owner's call, never a moderation reason (estimate kept for callers).
     if (_number(item.get("imageCount")) or 0) < 1:
         reasons.append(R_NO_IMAGE)
     return reasons

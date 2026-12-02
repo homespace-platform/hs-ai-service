@@ -45,18 +45,11 @@ def test_r2_gibberish(text):
     assert lm.hard_rules(listing(title=text), None) == [lm.at(lm.R_GIBBERISH, "Tiêu đề")]
 
 
-def test_r3_price_far_from_estimate_and_skipped_without_estimate():
+def test_price_and_utility_numbers_never_reject():
     estimate = {"low": 3000000, "high": 5000000}
-    assert lm.hard_rules(listing(price=1400000), estimate) == [lm.R_PRICE]
-    assert lm.hard_rules(listing(price=10000001), estimate) == [lm.R_PRICE]
-    assert lm.hard_rules(listing(price=1500000), estimate) == lm.hard_rules(listing(price=10000000), estimate) == []
-    assert lm.hard_rules(listing(price=1), None) == []
-
-
-def test_r4_utility_rates_only_when_per_unit():
-    assert lm.hard_rules(listing(electricity={"mode": "PER_KWH", "rate": 4001}), None) == [lm.R_UTILITY]
-    assert lm.hard_rules(listing(water={"mode": "PER_M3", "rate": 40001}), None) == [lm.R_UTILITY]
-    assert lm.hard_rules(listing(water={"mode": "PER_PERSON_MONTH", "rate": 100000}, electricity=None), None) == []
+    assert lm.hard_rules(listing(price=1), estimate) == lm.hard_rules(listing(price=10**9), estimate) == []
+    assert lm.hard_rules(listing(electricity={"mode": "PER_KWH", "rate": 99999},
+                                 water={"mode": "PER_M3", "rate": 999999}), None) == []
 
 
 @pytest.mark.parametrize("text", ["Chủ nhà đéo tiếp khách nghèo", "Phòng đẹp vcl", "ĐỊT mẹ ồn ào"])
@@ -249,4 +242,4 @@ def test_decomposed_vietnamese_is_normalised_before_the_word_rules():
 
 def test_every_failed_rule_rejects_with_all_reasons():
     reasons = lm.hard_rules(listing(description="Phòng đẹp vcl", price=1, imageCount=0), {"low": 3e6, "high": 5e6})
-    assert lm.rules_verdict(reasons) == ("REJECT", [lm.at(lm.R_VULGAR, "Mô tả"), lm.R_PRICE, lm.R_NO_IMAGE])
+    assert lm.rules_verdict(reasons) == ("REJECT", [lm.at(lm.R_VULGAR, "Mô tả"), lm.R_NO_IMAGE])
