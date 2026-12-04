@@ -189,6 +189,33 @@ def test_mixed_availability_and_howto_keeps_both_data_sources():
 
 
 @pytest.mark.asyncio
+async def test_procedural_question_uses_rag_before_listing_or_personal_tools(monkeypatch):
+    questions = [
+        "HomeSpace dành cho những nhóm người dùng nào?",
+        "Trợ lý AI HomeSpace hỗ trợ gì và không tự quyết định việc gì?",
+        "Nếu gửi duyệt mà hết lượt đăng thì chủ nhà xử lý thế nào?",
+        "Tôi có thể hủy yêu cầu thuê trước khi hợp đồng ký đủ không?",
+        "Khi ký qua SmartCA, tôi cần tự xác nhận bước nào?",
+    ]
+    seen = []
+
+    async def rag(self, **kwargs):
+        seen.append(kwargs["question"])
+        return AskResult("Hướng dẫn từ tài liệu HomeSpace.", "ANSWERED", [], "r")
+
+    monkeypatch.setattr(agent_ask, "get_generative_client", lambda settings: object())
+    monkeypatch.setattr(agent_ask.AskUseCases, "ask", rag)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(gateway_client=None)), headers={})
+    user = UserContext(**{"X-User-Id": "renter", "X-User-Role": "USER"})
+    for question in questions:
+        result = await agent_ask.generate_answer(question, [], request, user, None, get_settings(), None)
+        assert result.data_sources == ["RAG"] and result.answer_context["domain"] == "KNOWLEDGE"
+    assert seen == questions
+    assert not agent_ask.is_procedural_question("Tìm phòng trọ ở Gò Vấp dưới 5 triệu")
+    assert not agent_ask.is_procedural_question("Hợp đồng của tôi đã ký chưa?")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("error,status", [(ListingToolError("missing", status_code=404), "NOT_FOUND"),
                                           (TimeoutError(), "TOOL_UNAVAILABLE")])
 async def test_listing_schedule_read_failure_is_never_reported_as_no_personal_bookings(error, status):

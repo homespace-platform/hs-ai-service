@@ -1,3 +1,4 @@
+import re
 import uuid
 from typing import Any
 
@@ -20,9 +21,26 @@ from homespace_ai.core.database import get_db
 from homespace_ai.core.security import UserContext, get_current_user
 from homespace_ai.repositories.conversation_repo import get_conversation_repository
 from homespace_ai.application.conversation_listing_memory import conversation_memory
+from homespace_ai.application.vietnamese_text import fold_text
 
 router = APIRouter(prefix="/agent", tags=["Agent Ask"])
 GREETING_TEXTS = {"chào", "chào bạn", "xin chào", "hi", "hello", "hey", "chào ai", "chào homespace"}
+
+
+def is_procedural_question(question: str) -> bool:
+    """Keep workflow questions out of the live listing and personal-record tools."""
+    text = fold_text(question)
+    if re.search(r"\b(tim|kiem|can thue|muon thue|so sanh|con phong|phong nao|nha nao)\b", text):
+        return False
+    topic = re.search(
+        r"\b(homespace|tro ly ai|duyet|luot dang|bo loc|yeu thich|lich xem|gio xem|yeu cau thue|"
+        r"chuyen khoan|chung tu|hoa don|hop dong|phu luc|smartca|ky du|mat khau|ho so)\b", text)
+    procedure = re.search(
+        r"\b(danh cho|ho tro gi|lam duoc gi|tu quyet dinh|neu|khi|vi sao|lam sao|the nao|o dau|co phai|co nghia|co the|"
+        r"co tu|co ap dung|thi sao|dieu gi|buoc nao|nhung buoc|can tu|khac nhau)\b", text)
+    # A status query about the caller's own record belongs to the authenticated tools.
+    personal_status = re.search(r"\b(cua toi|cua minh|toi da|minh da)\b", text)
+    return bool(topic and procedure and not personal_status)
 
 
 @router.post(
@@ -114,6 +132,12 @@ async def generate_answer(
     )
     result = None
     is_guest = user.user_id.startswith("guest:")
+    if is_procedural_question(question):
+        result = await use_cases.ask(
+            question=question, user_role="ADMIN" if is_admin else "USER", user_name=user.name,
+            locale="vi-VN", conversation_id=conversation_id, request_id=request_id)
+        result.data_sources = ["RAG"]
+        return finish(result, question, history, "KNOWLEDGE")
     if appointment_context.is_booking_guidance(question):
         # Asking how to book is a knowledge question, even after a room recommendation or an
         # empty personal-appointment result. Never require a day, KYC or an account lookup here.

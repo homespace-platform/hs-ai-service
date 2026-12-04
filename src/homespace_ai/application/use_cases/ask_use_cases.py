@@ -64,6 +64,7 @@ PLATFORM_TERMS = (
     "nhà thuê", "phòng trọ", "chủ nhà", "người thuê", "thuê nhà", "đặt lịch",
     "yêu cầu thuê", "hóa đơn", "hoá đơn", "hợp đồng", "tiền cọc",
     "thanh toán", "đăng nhập", "tài khoản", "kiểm duyệt", "rag",
+    "smartca", "chuyển khoản", "chứng từ", "lượt đăng", "bộ lọc", "phụ lục", "lưu tin",
 )
 
 
