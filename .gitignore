@@ -66,3 +66,6 @@ coverage.xml
 
 # Local HuggingFace / embedding model cache
 models_cache/
+
+
+
