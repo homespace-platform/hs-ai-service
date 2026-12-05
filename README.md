@@ -372,10 +372,12 @@ uv run uvicorn homespace_ai.main:app --app-dir src --host 0.0.0.0 --port 8084 --
 Use Admin at `http://localhost:5000/operations/knowledge` to drag/drop or select up to 50 Markdown files (1 MB each). Upload creates the next numeric version and queues a worker job, even when contents are unchanged. `README.md` is excluded. `visibility: admin` remains restricted to admins. You can also use the CLI:
 
 ```powershell
-uv run python -m homespace_ai.knowledge.ingestion.cli_import --dir ../hs-infra/documents/rag
+uv run python -m homespace_ai.knowledge.ingestion.cli_import --dir knowledge
 ```
 
-Identity is the normalized filename (Unicode NFC, case-insensitive), not the front-matter document_id. Version numbers are server-managed: 1, 2, 3, ...; migration preserves existing document IDs. Do not re-import after every restart: PostgreSQL persists the documents and vectors.
+Identity is the normalized filename (Unicode NFC, case-insensitive), not the front-matter document_id. Version numbers are server-managed: 1, 2, 3, ...; migration preserves existing document IDs. Do not re-run the CLI after every restart: PostgreSQL persists the documents and vectors.
+
+On startup the service imports `knowledge/*.md` in the background, one file at a time. A file whose content already exists as a version (or whose document is archived) is skipped, so later Admin edits survive restarts; changing the file in the repo publishes a new version that replaces them.
 
 Choose **Mở và chỉnh sửa Markdown**, edit the full Markdown with YAML metadata, and click **Cập nhật và áp dụng version mới**. Every save increments the version; a stale editor receives 409 rather than overwriting a newer update.
 

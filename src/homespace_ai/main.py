@@ -15,6 +15,7 @@ from homespace_ai.core.database import engine
 from homespace_ai.core.schema_health import ensure_schema_ready, SchemaNotReadyError
 from homespace_ai.core.logging import configure_logging
 from homespace_ai.discovery.eureka import EurekaRegistration
+from homespace_ai.knowledge.ingestion.seeder import seed_knowledge
 from homespace_ai.knowledge.ingestion.worker import IngestionWorker
 from homespace_ai.repositories.conversation_repo import get_conversation_repository
 
@@ -56,6 +57,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
         ingestion = IngestionWorker(embedder=get_embedder(settings))
         ingestion_task = asyncio.create_task(ingestion.run())
+        seed_task = asyncio.create_task(seed_knowledge())  # background: one bundled file at a time
         moderation_task = None
         if settings.listing_ai_review_mode != "off":
             application.state.listing_moderation = ListingModerationWorker(settings, get_jev(settings), eureka_http)
@@ -73,7 +75,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             yield
         finally:
             ingestion.stop()
-            for task in (heartbeat_task, ingestion_task, moderation_task):
+            for task in (heartbeat_task, seed_task, ingestion_task, moderation_task):
                 if task is None:
                     continue
                 task.cancel()

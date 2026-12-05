@@ -33,6 +33,7 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app migrations ./migrations
+COPY --chown=app:app knowledge ./knowledge
 USER app
 EXPOSE 8084
 HEALTHCHECK --interval=30s --timeout=10s --start-period=300s --retries=5 \

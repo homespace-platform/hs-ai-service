@@ -61,8 +61,8 @@ def main() -> None:
     parser.add_argument(
         "--dir",
         "-d",
-        default="../hs-infra/documents/rag",
-        help="Path to folder containing knowledge .md files (default: ../hs-infra/documents/rag)",
+        default="knowledge",
+        help="Path to folder containing knowledge .md files (default: knowledge)",
     )
     args = parser.parse_args()
     asyncio.run(import_knowledge_directory(args.dir))
