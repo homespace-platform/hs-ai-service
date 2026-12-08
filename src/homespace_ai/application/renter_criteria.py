@@ -80,9 +80,18 @@ def grounded_needs(question: str, proposed: Any = None) -> list[str]:
 
 def grounded_future_plans(question: str, proposed: Any = None) -> list[str]:
     text = fold_text(question)
-    return list(dict.fromkeys(plan.strip()[:220] for plan in (proposed if isinstance(proposed, list) else [])
-                               if isinstance(plan, str) and plan.strip() and fold_text(plan.strip()) in text
-                               and re.search(r"\b(?:tuong lai|sau nay|ve sau|du dinh|sap|se)\b", fold_text(plan))))[-4:]
+    plans = []
+    # Preserve any explicit future circumstance; this is not a catalog of family cases.
+    for clause in re.split(r"[,.;\n]", question):
+        folded = fold_text(clause)
+        match = re.search(r"\b(?:tuong lai|sau nay|ve sau|du dinh|co ke hoach|sap|se|(?:thang|nam|tuan|ngay)(?:\s+[a-z]+){0,2}\s+(?:sau|toi|nua))\b", folded)
+        if match and not re.search(r"\b(?:khong|chua|neu|gia su)\b", folded[:match.start()]):
+            end = re.search(r"\b(?:(?:can|muon)\s+)?(?:tim|kiem|thue)\b|\b(?:ngan sach|gia thue)\b",folded[match.end():])
+            quote = clause[match.start():match.end()+end.start() if end else len(clause)].strip()
+            if len(quote.split()) > 2:
+                plans.append(quote)
+    return list(dict.fromkeys(plan.strip()[:220] for plan in plans
+                             if isinstance(plan, str) and plan.strip() and fold_text(plan.strip()) in text))[-4:]
 
 
 def _amount(number: str, unit: str | None) -> Decimal | None:
@@ -175,6 +184,8 @@ def budget_bounds(question: str, occupants_count: int | None = None) -> list[tup
 def occupants(question: str, current: int | None = None) -> int | None:
     """Stated head count; 'thêm 1 người' adds to the current count unless a total ('thành 3 người') is given."""
     text = fold_text(question)
+    for plan in grounded_future_plans(question):
+        text = text.replace(fold_text(plan), ' ')
     numbers = r"(\d{1,2}|" + "|".join(NUM_WORDS) + r")"
     total = re.search(r"\b(?:thanh|tong cong|tong|la)\s+" + numbers + r"\s*nguoi\b", text)
     added = re.search(r"\bthem\s+" + numbers + r"\s*nguoi\b", text)
@@ -287,6 +298,9 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         for c in group:
             if c["field"].endswith("max_occupants") and c["op"] == "eq" and not capacity_cap:
                 c["op"] = "gte"
+            if (count is not None and not capacity_cap and c['field'].endswith('max_occupants')
+                    and c['op']=='gte'):
+                c['value'] = str(count)
     if count is not None and not any(c["field"].endswith("max_occupants") for c in constraints + [x for g in alternatives for x in g]):
         constraints.append({"field": "occupancy.max_occupants", "op": "gte", "value": str(count), "strength": "hard"})
     planned_categories = {str(c["value"]).upper() for c in constraints if c["field"] == "category" and c["op"] == "eq"} or None
@@ -300,14 +314,17 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
 
     # Budget: monthly rent of the customer's group, with boundaries exactly as said.
     bounds = budget_bounds(question, context.get("occupants") or ((state or {}).get("context") or {}).get("occupants"))
-    if not bounds and not state and not any(catalog.is_money(c["field"]) for c in constraints if c["field"] in catalog.fields):
-        # A bare amount with an area is a first-search budget, even if the planner
-        # chose a clarification tool and supplied no structured constraints.
+    if not bounds:
+        # An explicit rental amount must survive a planner omission, also on later turns.
         named_wards, named_cities = explicit_names(question)
-        if named_wards or named_cities or legacy_thu_duc_area(question):
+        rental_request = re.search(r"\b(?:tim|thue|ngan sach|tien thue|gia thue)\b",text)
+        if (named_wards or named_cities or legacy_thu_duc_area(question) or rental_request) and not re.search(r"\b(?:luong|thu nhap)\b",text):
             amounts = list(re.finditer(_MONEY_TEXT, text))
             if len(amounts) == 1 and not _fee_amount(text, amounts[0].start()):
                 amount = _money_text(*amounts[0].groups())
+                if PER_PERSON.search(text):
+                    current_count = context.get('occupants') or ((state or {}).get('context') or {}).get('occupants')
+                    amount = amount * current_count if amount is not None and current_count else None
                 if amount is not None:
                     bounds = [("lte", amount)]
     total = bool(TOTAL_WORDS.search(text))

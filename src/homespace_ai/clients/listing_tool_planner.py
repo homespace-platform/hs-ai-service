@@ -140,7 +140,9 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "Qualitative needs such as 'ưu tiên phòng rộng', 'đã có giường tủ', 'nội thất không quan trọng' go to needs as exact customer quotes. "
         "Never invent area >=30 or force furnished/unfurnished to represent those phrases. needs persists on pagination. If the customer "
         "reverses an old qualitative need, removeFields=['needs'] and add only the remaining/current needs; do not let stale quotes override new hard criteria.",
-        "Put an explicitly stated later plan such as 'tương lai sẽ có em bé' in futurePlans, not current occupants or a 3-person capacity filter. "
+        "Extract ALL explicit future circumstances as exact quotes into futurePlans, whatever the people, occupation or scenario; "
+        "never limit this slot to babies or a fixed list. Preserve who/what changes and when. "
+        "Keep current occupants separate from future household plans; do not infer the number/age/health of relatives. "
         "Use removeFields=['futurePlans'] only when the customer explicitly cancels that plan. A plan is advice context, not a hard constraint.",
         "Also encode explicit qualitative value priorities in valuePriorities with a real catalog field, HIGHER/LOWER/IGNORE and exact quote. "
         "For 'ưu tiên phòng rộng, nội thất không quan trọng': area_m2 HIGHER and room.furnishing_status IGNORE. These only guide optional value advice, "
@@ -157,6 +159,8 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "Budget: 'dưới X' lt, 'tối đa/không quá X' lte, 'trên X' gt, 'ít nhất/từ X trở lên' gte. Money in VND digits (3tr/3 củ = 3000000). "
         "Monthly rent uses rent.monthly_amount (per-person prices need context.occupants). 'Tổng chi phí mỗi tháng' uses cost.fixed_monthly_total "
         "with context occupants/motorbikes/cars; electricity/water usage only if the customer gave kWh/m³ (cost.estimated_monthly_total).",
+        "A plain rental amount in 'cần tìm nhà 6 triệu' is a rent.monthly_amount lte 6000000 budget. "
+        "Never lose it because the message also describes a life plan or personal context. Salary/income is not rent.",
         "N people: context.occupants=N and occupancy.max_occupants gte N. Vehicles go to context. Bedrooms/people are never the result count.",
         "Category only when named: phòng trọ/nhà trọ=ROOM, căn hộ/chung cư/studio=APARTMENT, nhà nguyên căn=HOUSE. 'phòng/chỗ ở' or a persona adds no category. "
         "Several types: category in [...]; type-specific conditions go to alternatives, each with its own category.",
@@ -228,6 +232,7 @@ def state_summary(state: dict[str, Any] | None, catalog: SearchCatalog | None = 
             "nearby": state.get("nearby"), "context": state.get("context"), "sort": state.get("sort"),
             "boundaryAdvice": state.get("boundaryAdvice", "AUTO"),
             "needs": state.get("needs") or [],
+            "futurePlans": state.get("futurePlans") or [],
             "valuePriorities": state.get("valuePriorities") or [],
             "renterProfile": state.get("renterProfile") or {},
             "unsupported": [u["code"] for u in state.get("unsupported") or []],

@@ -28,7 +28,8 @@ async def read_context(generator, question: str, current_profile: dict) -> tuple
 
     changed = quotes("newCriteriaQuotes", 8)
     needs = quotes("needs", 6)
-    future_plans = quotes("futurePlans", 4)
+    from homespace_ai.application.renter_criteria import grounded_future_plans
+    future_plans = grounded_future_plans(question, quotes("futurePlans", 4))
     clear_plans = raw.get("clearFuturePlans")
     if type(clear_plans) is not bool or (clear_plans and not re.search(
             r"\b(?:khong con|huy|bo)\b.{0,50}\b(?:du dinh|ke hoach|co con|em be|tuong lai)\b", text)):

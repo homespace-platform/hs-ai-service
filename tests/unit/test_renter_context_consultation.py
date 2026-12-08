@@ -145,7 +145,7 @@ def test_initial_family_search_keeps_future_child_out_of_current_capacity_filter
     assert any(c["field"]=="occupancy.max_occupants" and c["value"]==2 for c in update["constraints"])
     assert not any(c["field"]=="occupancy.max_occupants" and c["value"]==3 for c in update["constraints"])
     assert normalize(question,search(ward="Hạnh Thông",city="HCM",futurePlans=["trẻ sẽ đi học"]).arguments,
-                     CAT,None,TODAY)["futurePlans"]==[]
+                     CAT,None,TODAY)["futurePlans"]==[plan]
 
 
 @pytest.mark.asyncio
