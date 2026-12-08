@@ -11,6 +11,10 @@ PROFILE_TERMS = {"FAMILY": {"gia dinh", "ho gia dinh"}, "STUDENT": {"sinh vien",
 MAIN_REFERENCE = re.compile(r"ban (?:uu tien|khuyen|chon)|phong (?:duoc chon|ban chon|ban uu tien)")
 
 
+def occupancy_only(text: str) -> bool:
+    return bool(re.fullmatch(r"\d+\s+nguoi(?:\s+o)?", fold_text(text.strip())))
+
+
 def consultation_request(question: str) -> bool:
     return bool(re.search(r"\b(?:nen (?:chon|thue|can nhac)|chon (?:phong|can|nha|cho)|tu van|goi y|de xuat|phu hop|hop voi)\b", fold_text(question)))
 
@@ -23,8 +27,9 @@ def self_context_statement(question: str) -> bool:
     """
     text = fold_text(question)
     self_description = re.search(r"\b(?:toi|minh|em|tui|bon minh|chung toi|vo chong|gia dinh|bo me|anh|chi|co|chu|bac|con)\b.{0,35}"
-                                 r"\b(?:la|lam|dang|nghi|ve huu|song|vua|kinh doanh|ban hang|chay|thue cho)\b", text)
-    return bool(profile_update(question) or self_description)
+                                 r"\b(?:la|lam|dang|nghi|ve huu|song|vua|nuoi|du dinh|se|kinh doanh|ban hang|chay|thue cho)\b", text)
+    family_plan = re.search(r"\b(?:\d+\s+)?vo chong\b.{0,65}\b(?:tuong lai|du dinh|sap|se)\b", text)
+    return bool(profile_update(question) or self_description or family_plan)
 
 
 def contextual_consultation(question: str, state: dict | None = None) -> bool:
@@ -102,6 +107,7 @@ def profile_update(question: str, proposed=None) -> dict:
         quote, persona = proposed.get("quote"), proposed.get("persona")
         if (persona in PERSONAS and isinstance(quote, str) and 0 < len(quote.strip()) <= 220
                 and fold_text(quote.strip()) in text
+                and not occupancy_only(quote)
                 and not re.search(r"\b(?:neu|gia su)\b", fold_text(quote))
                 and not re.search(r"\b(?:toi|minh|em|bon minh|tui)\s+(?:khong|ko|chua)\s+(?:phai\s+)?(?:la|di lam)\b", fold_text(quote))):
             result["persona"] = persona
@@ -184,6 +190,12 @@ def missing_basics(state: dict) -> list[str]:
     if "OCCUPANTS" not in opened and not (state.get("context") or {}).get("occupants"):
         missing.append("OCCUPANTS")
     return missing
+
+
+def required_before_search(state: dict) -> list[str]:
+    """Search when a city, ward, landmark or exact street has been supplied."""
+    from homespace_ai.application.renter_search_state import has_scope
+    return [] if has_scope(state) else ["LOCATION"]
 
 
 def intake_question(missing: list[str], state: dict | None = None) -> str:

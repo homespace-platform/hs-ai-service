@@ -134,7 +134,8 @@ async def test_real_listing_pipeline_search_detail_recommend_and_resume_when_nea
             searches = [body for method, path, body in calls if path.endswith("/search")]
             assert searches[0]["limit"] == 10
             for expected in [
-                {"field": "ward_id", "op": "eq", "value": "24588"},
+                {"any": [{"field": "ward_id", "op": "eq", "value": "24588"},
+                         {"field": "ward", "op": "eq", "value": "Phường Gò Vấp"}]},
                 {"field": "city_id", "op": "eq", "value": "12"},
                 {"field": "category", "op": "eq", "value": "ROOM"},
                 {"field": "rent.monthly_amount", "op": "lte", "value": "4000000"},

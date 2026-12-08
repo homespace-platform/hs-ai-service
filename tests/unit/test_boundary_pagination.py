@@ -1,5 +1,6 @@
 """Main paging and boundary advice have independent budgets, IDs and persisted state."""
 from copy import deepcopy
+import json
 from unittest.mock import AsyncMock
 
 import httpx
@@ -56,7 +57,7 @@ async def test_43_matches_page_two_has35_remaining_without_another_boundary_look
     assert second.status == "ANSWERED" and second.listing_ids == MAIN[4:8]
     assert "35 tin" in second.answer and EXTRA[1] not in second.answer and EXTRA[0] not in second.answer
     assert assistant.tools.payloads[1]["excludeIds"] == MAIN[:4]
-    canonical = lambda where: {tuple(sorted(leaf.items())) for leaf in where["all"]}
+    canonical = lambda where: {json.dumps(leaf, sort_keys=True, ensure_ascii=False) for leaf in where["all"]}
     assert canonical(assistant.tools.payloads[1]["where"]) == canonical(original_main["where"]), "Main budget never increases to5m"
     assert len(assistant.tools.value_calls) == 1, "Pagination never searches the boundary pool again"
     assert rs.boundary_exclusions(second.listing_context["searchState"]) == EXTRA[:1]

@@ -29,6 +29,12 @@ def mentioned(value: str, text: str) -> bool:
     return bool(re.search(r'\b' + re.escape(value) + r'\b', text))
 
 
+def legacy_thu_duc_area(question: str) -> bool:
+    """Recognize the old area name without mistaking a landmark for a ward."""
+    return bool(re.search(r'\b(?:o|tai|khu vuc|thanh pho)\s+(?:khu vuc\s+)?thu duc\b',
+                          key(administrative_text(question))))
+
+
 @lru_cache(maxsize=1)
 def catalog():
     data = json.loads(files('homespace_ai').joinpath('data/vietmap/admin_new.json').read_text(encoding='utf-8'))
@@ -150,6 +156,8 @@ def resolve_location_filters(filters: list[dict], question: str, history: list[d
     if len(explicit_cities) > 1:
         raise LocationClarification('Bạn muốn tìm tại tỉnh/thành phố nào trước? Mình sẽ lọc từng khu vực để không trộn kết quả.')
     city_id = next(iter(explicit_cities), None)
+    if city_id is None and not named_wards and legacy_thu_duc_area(question):
+        city_id = aliases['ho chi minh']
     source = location_text + ' ' + ' '.join(key(item.get('content', '')) for item in history[-8:] if item.get('role') == 'user')
     for item in requested:
         if item['field'] not in {'city', 'city_id'}:

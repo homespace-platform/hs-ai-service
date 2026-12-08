@@ -59,7 +59,9 @@ async def test_ambiguous_ward_then_city_reply_keeps_pending_ward_budget_and_peop
     second = await chat.ask(reply)
     assert second.status == 'ANSWERED' and assistant.tools.search_calls == 1, second.answer
     found = leaves(assistant.tools.payloads[-1])
-    for item in [dict(field='ward_id', op='eq', value='24332'), dict(field='city_id', op='eq', value='12'),
+    for item in [dict(any=[dict(field='ward_id', op='eq', value='24332'),
+                           dict(field='ward', op='eq', value='Phường An Nhơn')]),
+                 dict(field='city_id', op='eq', value='12'),
                  dict(field='rent.monthly_amount', op='lt', value='5000000')]:
         assert item in found
     assert assistant.tools.payloads[-1]['context']['occupants'] == 2

@@ -14,7 +14,8 @@ from tests.unit.listing_fakes import (CATALOG, Conversation, FakeTools, ID, IDS,
 HANH_THONG = next(item["value"] for item in resolve_location_filters(
     [{"field": "ward", "op": "eq", "value": "Hạnh Thông"}, {"field": "city", "op": "eq", "value": "HCM"}],
     "phường Hạnh Thông HCM", [], {"ward_id": "TEXT", "city_id": "TEXT"}) if item["field"] == "ward_id")
-WARD = {"field": "ward_id", "op": "eq", "value": HANH_THONG}
+WARD = {"any": [{"field": "ward_id", "op": "eq", "value": HANH_THONG},
+                {"field": "ward", "op": "eq", "value": "Phường Hạnh Thông"}]}
 CITY = {"field": "city_id", "op": "eq", "value": "12"}
 ELEVATOR = {"field": "amenity.ELEVATOR", "op": "eq", "value": "true"}
 
@@ -337,6 +338,35 @@ async def test_approximate_budget_is_a_preference_never_a_hidden_twenty_percent_
     assert not any(item.get("field") in {"rent.monthly_amount", "price_amount"} for item in leaves(assistant.tools.payloads[0]))
     kept = result.listing_context["searchState"]["constraints"]
     assert [(x["field"], x["op"], x["strength"]) for x in kept] == [("rent.monthly_amount", "approx", "preference")]
+
+
+@pytest.mark.asyncio
+async def test_soft_budget_recommendation_explains_price_gap_without_changing_search():
+    assistant = make_assistant(search(c("rent.monthly_amount", "approx", "10000000", "preference"),
+                                      ward="Hạnh Thông", city="HCM"), [ID])
+    assistant.tools.details[ID] = room(ID, pricing={"amount": 8500000, "currency": "VND", "unit": "ROOM_MONTH"})
+    assistant.generative_client.boundary_decision = {
+        "selectedId": None, "mainRecommendation": {"listingId": ID, "fields": []}}
+    result = await assistant.try_answer("Tìm phòng khoảng 10 triệu ở phường Hạnh Thông HCM", [], "soft-budget")
+    assert result.listing_ids == [ID]
+    assert "thấp hơn 1.500.000đ/tháng so với mức dự kiến 10.000.000đ/tháng" in result.answer
+    assert result.listing_context["mainRecommendation"]["listingId"] == ID
+    assert result.listing_context["searchState"]["constraints"][0]["strength"] == "preference"
+    assert not any(item.get("field") == "rent.monthly_amount" for item in leaves(assistant.tools.payloads[0]))
+
+
+@pytest.mark.asyncio
+async def test_soft_budget_may_show_a_room_without_recommending_it():
+    assistant = make_assistant(search(c("rent.monthly_amount", "approx", "3000000", "preference"),
+                                      ward="Hạnh Thông", city="HCM"), [ID])
+    assistant.tools.details[ID] = room(ID, pricing={"amount": 8500000, "currency": "VND", "unit": "ROOM_MONTH"})
+    assistant.generative_client.boundary_decision = {
+        "selectedId": None, "mainRecommendation": {"listingId": None, "fields": []}}
+    result = await assistant.try_answer("Tìm phòng khoảng 3 triệu ở phường Hạnh Thông HCM", [], "soft-budget-far")
+    assert result.listing_ids == [ID]
+    assert "chưa có lựa chọn đủ thuyết phục" in result.answer
+    assert "mainRecommendation" not in result.listing_context
+    assert assistant.tools.search_calls == 1
 
 
 @pytest.mark.asyncio

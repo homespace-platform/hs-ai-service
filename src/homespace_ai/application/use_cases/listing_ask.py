@@ -47,7 +47,7 @@ from homespace_ai.application.conversation_guidance import finish
 LISTING_SIGNAL = VietnamesePattern(
     r"\b(tìm|kiếm|còn|so sánh|phòng|căn hộ|chung cư|studio|nhà|trọ|chỗ ở|nơi ở|chỗ thuê|thuê|tin đăng|bài đăng|"
     r"gửi xe|nội thất|tiện ích|ngân sách|triệu|tr/tháng|giá rẻ|rẻ nhất|ở ghép|ở một mình|thang máy|ban công|"
-    r"xem thêm|tin khác)\b")
+    r"xem thêm|tin khác|không cần đường|không lọc theo đường|bỏ đường|xóa đường|loại bỏ đường)\b")
 SEARCH_INTENT = VietnamesePattern(
     r"\b(tìm|(?<!tiết )kiếm|còn phòng|phòng nào|căn nào|nhà nào|so sánh|cần thuê|muốn thuê|cần tìm|muốn tìm|"
     r"chỗ ở|nơi ở|chỗ thuê|cần chỗ|kiếm chỗ|xem thêm|tin khác)\b")
@@ -199,6 +199,12 @@ class ListingAsk:
 
     async def _listing_flow(self, question: str, history: list[dict[str, Any]], request_id: str,
                             state: dict[str, Any] | None) -> AskResult | None:
+        if state and rs.RESET.search(question) and not LISTING_SIGNAL.search(question):
+            return AskResult(answer="Đã xóa các điều kiện tìm kiếm cũ. Bạn muốn tìm ở khu vực hoặc đường nào?",
+                             status="ANSWERED", citations=[], request_id=request_id,
+                             listing_context=self.context([], rs.empty_state()))
+        if rs.new_search(question, state):
+            state, history = None, []
         scope = current_scope(history)
         selection = scoped_selection(question, history)
         from homespace_ai.application.listing_page_navigation import intent, answer as navigate
@@ -222,7 +228,7 @@ class ListingAsk:
                     status="NEEDS_CLARIFICATION", citations=[], request_id=request_id,
                     listing_context=self.context(scope, state))
             contextual = contextual or criteria_changed
-            if update.get("renterProfile"):
+            if update.get("renterProfile") or update.get("needs") or update.get("futurePlans") or update.get("removeFields"):
                 state = rs.merge(state, update, question)
                 if not contextual and not MORE_PAGE.search(question) and requested_count(question) is None and not rs.RESET.search(question):
                     if NEARBY_INTENT.search(question) and getattr(self.settings, "nearby_query_enabled", False):
@@ -466,6 +472,10 @@ class ListingAsk:
             if main:
                 if not priorities:
                     answer.answer += "\n\n" + value_advice.render_main(main, listings, answer.listing_context["listingIds"])
+                selected = next(item for item in listings if item["id"] == main["listingId"])
+                preference_note = value_advice.rent_preference_note(selected, criteria)
+                if preference_note:
+                    answer.answer += "\n\n" + preference_note
                 answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
                     "fields": [reason["field"] for reason in main["reasons"]], "focus": recommendation_focus}
             if priorities:
@@ -503,7 +513,7 @@ class ListingAsk:
         merged = rs.merge(state, {
             "constraints": update["constraints"], "alternatives": update["alternatives"],
             "boundaryAdvice": update.get("boundaryAdvice"),
-            "needs": update.get("needs") or [], "valuePriorities": update.get("valuePriorities") or [],
+            "needs": update.get("needs") or [], "futurePlans": update.get("futurePlans") or [], "valuePriorities": update.get("valuePriorities") or [],
             "renterProfile": update.get("renterProfile") or {}, "intakeOpen": update.get("intakeOpen") or [],
             "removeFields": update["removeFields"], "nationwide": update["nationwide"],
             "nearby": [{**n, "radiusMeters": n["radiusMeters"] or radius_default} for n in update["nearby"]],
@@ -621,7 +631,7 @@ class ListingAsk:
             limit = min(limit, update["limit"])
         within = bool(update.get("withinDisplayed") and scope)
         if not within and getattr(self, "_require_search_basics", True):
-            missing = guidance.missing_basics(criteria)
+            missing = guidance.required_before_search(criteria)
             if missing:
                 pending = deepcopy(criteria)
                 pending["pending"] = {**self._pending("INTAKE", ""), "fields": missing[:2]}
@@ -742,8 +752,14 @@ class ListingAsk:
                         boundary_check.update(status="UNAVAILABLE", reason="CANDIDATE_NO_LONGER_PUBLIC")
                 if main:
                     answer.answer += "\n\n" + value_advice.render_main(main, displayed)
+                    selected = next(item for item in displayed if item["id"] == main["listingId"])
+                    preference_note = value_advice.rent_preference_note(selected, criteria)
+                    if preference_note:
+                        answer.answer += "\n\n" + preference_note
                     answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
                         "fields": [reason["field"] for reason in main["reasons"]]}
+                elif advice and value_advice.preferred_monthly_rent(criteria) is not None:
+                    answer.answer += "\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; bảng trên vẫn cho thấy giá từng tin để bạn cân nhắc."
                 if suggestion:
                     answer.answer += "\n\n" + value_advice.render(suggestion, displayed, boundary)
                     persist = rs.record_boundary(persist, suggestion["listingId"])
@@ -912,7 +928,7 @@ class ListingAsk:
                 result.status = "NEEDS_CLARIFICATION"
                 return result
             if getattr(self, "_require_search_basics", True):
-                needed = guidance.missing_basics(kept)
+                needed = guidance.required_before_search(kept)
                 if needed:
                     text = guidance.intake_question(needed, kept)
                     kept["pending"] = {**self._pending("INTAKE", text), "fields": needed[:2]}

@@ -25,6 +25,10 @@ def street_mentions(question: str) -> list[tuple[str, int, int]]:
         end = _END.search(folded, prefix.end())
         stop = end.start() if end else len(text)
         name = text[prefix.end():stop].strip(" .:-")
+        repeated_count = re.search(r"\s+(\d{1,2})$", name)
+        if (repeated_count and not re.search(r"\bso\s+$", fold_text(name[:repeated_count.start()]))
+                and re.search(r"\b" + repeated_count[1] + r"\s+nguoi\b", folded[:prefix.start()])):
+            name = name[:repeated_count.start()].rstrip()
         if name and len(name) <= 120 and len(name.split()) <= 12:
             found.append((name, prefix.start(), stop))
     return found

@@ -68,7 +68,9 @@ async def test_every_user_predicate_reaches_the_core_query_before_limit():
     assistant.tools.places = {'IUH': [target]}
     await assistant.try_answer('tim phong phuong go vap HCM gan IUH, duoi 5 trieu, tu 20 m2', [], 'all')
     payload = assistant.tools.payloads[0]
-    for expected in [{'field': 'ward_id', 'op': 'eq', 'value': '24588'}, {'field': 'city_id', 'op': 'eq', 'value': '12'},
+    for expected in [{'any': [{'field': 'ward_id', 'op': 'eq', 'value': '24588'},
+                              {'field': 'ward', 'op': 'eq', 'value': 'Phường Gò Vấp'}]},
+                     {'field': 'city_id', 'op': 'eq', 'value': '12'},
                      {'field': 'rent.monthly_amount', 'op': 'lt', 'value': '5000000'},
                      {'field': 'area_m2', 'op': 'gte', 'value': '20'}]:
         assert expected in payload['where']['all']
