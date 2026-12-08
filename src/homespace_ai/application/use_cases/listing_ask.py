@@ -67,8 +67,7 @@ ADVICE_REQUEST = VietnamesePattern(
     r"tư vấn|gợi ý|nên (?:chọn|thuê|lấy)|phù hợp nhất|tốt nhất|phân tích|đánh giá|nhận xét|"
     r"bao nhiêu|tính (?:thế nào|giúp|tổng)|tổng chi phí|cho (?:tôi|mình|em) biết|giải thích|tại sao|vì sao|"
     r"so với|khác (?:gì|nhau)|ưu (?:điểm|nhược)")
-TABLE_HINT = ("Bấm tên hoặc ảnh để mở tin ở tab mới. Muốn so sánh thêm tiện ích, nội thất, chi phí, điều kiện thuê, "
-              "nội quy hay lịch xem, bạn cứ nói, mình thêm vào bảng.")
+TABLE_HINT = "Bấm tên hoặc ảnh để xem chi tiết tin."
 logger = structlog.get_logger(__name__)
 
 
@@ -701,6 +700,9 @@ class ListingAsk:
             "withinDisplayed": within, "moreResults": more, "keyword": criteria.get("keyword"),
             "shownSoFar": len(persist["shown"]["ids"]) if more else len(listings),
         }
+        from homespace_ai.application.search_summary import lines as summary_lines
+        evidence["criteriaSummary"] = summary_lines(criteria, self.catalog)
+        evidence["hasFuturePlans"] = bool(criteria.get("futurePlans"))
         distances = {item["id"]: item["targetDistanceMeters"] for item in listings if item.get("targetDistanceMeters") is not None}
         answer = await self._present(question, history, request_id, "search_listings", evidence, scope, persist, ids=shown_ids,
                                      table_source=full, distances=distances)
@@ -913,7 +915,8 @@ class ListingAsk:
 
     def _ask(self, request_id: str, scope: list[str], state: dict[str, Any], text: str,
              data_sources: list[str] | None = None) -> AskResult:
-        noted = criteria_lines(state, self.catalog)
+        from homespace_ai.application.search_summary import lines as summary_lines
+        noted = summary_lines(state, self.catalog)
         if noted and state.get("pending", {}) and state["pending"]["type"] in {"LOCATION", "TARGET", "DATE"}:
             text += "\nMình đã ghi nhận: " + "; ".join(noted) + "."
         logger.info("listing_plan_outcome", request_id=request_id, outcome="CLARIFY", pending=(state.get("pending") or {}).get("type"))
@@ -975,7 +978,8 @@ class ListingAsk:
 
     def _no_results(self, request_id: str, persist: dict[str, Any], criteria: dict[str, Any], result: dict[str, Any],
                     *, more: bool = False, changed: int = 0, scope: list[str] | None = None) -> AskResult:
-        lines = criteria_lines(criteria, self.catalog)
+        from homespace_ai.application.search_summary import lines as summary_lines
+        lines = summary_lines(criteria, self.catalog)
         if more:
             text = "Mình đã hiển thị hết các tin khớp đủ tiêu chí hiện tại; không còn tin khác để xem thêm."
         else:
@@ -1078,8 +1082,9 @@ class ListingAsk:
             lines = [f"**{len(listings)} {category_name}** tiếp theo:"]
         else:
             shown = f", dưới đây là {len(listings)} tin" if total > len(listings) else ""
-            lines = [f"Mình tìm thấy **{total} {category_name}** khớp đủ tiêu chí{where}{shown}."]
-            criteria = evidence.get("requestedCriteria") or []
+            match_label = "đáp ứng tiêu chí tìm kiếm hiện tại" if evidence.get("hasFuturePlans") else "khớp đủ tiêu chí"
+            lines = [f"Mình tìm thấy **{total} {category_name}** {match_label}{where}{shown}."]
+            criteria = evidence.get("criteriaSummary", evidence.get("requestedCriteria")) or []
             if criteria:
                 lines.append("**Tiêu chí đang áp dụng:** " + " · ".join(criteria))
         notice = ListingAsk._count_notice(evidence)

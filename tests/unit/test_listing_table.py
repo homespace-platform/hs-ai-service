@@ -48,7 +48,7 @@ async def test_search_answer_is_a_key_field_table_without_asking_for_one():
                 "| WC | Riêng | Chung |", "| Cửa sổ | Có | Chưa rõ |", "| Gửi xe máy | Tối đa 2 xe; không thu phí riêng | Không nhận gửi xe |"]:
         assert row in answer
     assert "| Tiện ích" not in answer and "| WiFi" not in answer, "Default table keeps to key fields"
-    assert "thêm vào bảng" in answer and result.listing_ids == IDS[:2]
+    assert "Bấm tên hoặc ảnh để xem chi tiết tin" in answer and result.listing_ids == IDS[:2]
     assert assistant.generative_client.kwargs is None
 
 
