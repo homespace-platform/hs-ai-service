@@ -90,7 +90,7 @@ async def test_short_budget_and_thu_duc_searches_before_asking_for_more_needs():
     assert {"field": "city_id", "op": "eq", "value": "12"} in payload["where"]["all"]
     assert not any(item.get("field") == "ward_id" for item in payload["where"]["all"])
     assert payload["keyword"] == "Thủ Đức"
-    assert result.answer.endswith("Mình sẽ tư vấn sát nhu cầu của bạn hơn.")
+    assert "Bạn làm nghề gì hoặc đang học ngành nào?" not in result.answer
 
 
 @pytest.mark.asyncio

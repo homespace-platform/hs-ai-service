@@ -23,7 +23,21 @@ def interpreted(persona,quote,groups,changed=(),future=(),clear_future=False):
             "studyPlace":None,"workPlace":None}
 
 
+@pytest.mark.asyncio
+async def test_bare_occupation_answers_our_question_without_searching_for_a_place():
+    a,state,history=profile_setup()
+    history[-1]['content'] += '\nBạn làm nghề gì hoặc đang học ngành nào?'
+    a.generative_client.generate_renter_context=AsyncMock(return_value=interpreted('WORKING','điều dưỡng',['HEALTHCARE','TRANSPORT']))
+    result=await a.try_answer('điều dưỡng',history,'occupation',state=state)
+    assert result.status=='ANSWERED' and a.planner.calls==0
+    assert result.listing_context['searchState']['renterProfile']['description']=='điều dưỡng'
+    assert result.listing_context['searchState']['target']==state['target']
+    assert result.listing_context['searchState']['nearby']==state['nearby']
+
+
 @pytest.mark.parametrize("question,persona", [
+    ("đi học", "STUDENT"),
+    ("đi làm", "WORKING"),
     ("tôi là sinh viên thì nên chọn phòng nào?", "STUDENT"),
     ("Mình là người đi làm, nên chọn phòng nào?", "WORKING"),
     ("Tôi muốn thuê cho gia đình thì nên chọn phòng nào?", "FAMILY"),

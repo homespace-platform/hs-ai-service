@@ -218,7 +218,7 @@ class ListingAsk:
             # This answers our own purpose question. Keep the shortlist and factual
             # filters; a persona does not imply children, bedrooms, amenities or keywords.
             return await self._continue_advice(question, history, request_id, scope, state)
-        if scope and guidance.self_context_statement(question) and hasattr(self.generative_client, "generate_renter_context"):
+        if scope and (guidance.self_context_statement(question) or guidance.occupation_reply(question, history)) and hasattr(self.generative_client, "generate_renter_context"):
             from homespace_ai.application.renter_context_intake import read_context
             try:
                 update, criteria_changed = await read_context(self.generative_client, question, (state or {}).get("renterProfile") or {})
