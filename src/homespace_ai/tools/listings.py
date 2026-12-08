@@ -33,9 +33,22 @@ V2_RESPONSE_CHECKS = {"MATCH", "NOT_MATCH", "UNKNOWN"}
 SAFE_COVER = re.compile(r"^https://[^\s<>()|\\\"']+$")
 
 
+_PLACE_ABBREVIATIONS = (
+    (re.compile(r"(?i)(?<!\w)(?:đh|dh)\.?(?=\s)"), "Đại học"),
+    (re.compile(r"(?i)(?<!\w)(?:cđ|cd)\.?(?=\s)"), "Cao đẳng"),
+    (re.compile(r"(?i)(?<!\w)hv\.?(?=\s)"), "Học viện"),
+    (re.compile(r"(?i)(?<!\w)bv\.?(?=\s)"), "Bệnh viện"),
+    (re.compile(r"(?i)(?<!\w)tttm\.?(?=\s)"), "Trung tâm thương mại"),
+    (re.compile(r"(?i)(?<!\w)kcn\.?(?=\s)"), "Khu công nghiệp"),
+)
+
+
 def place_query(text: str) -> str:
-    """Keep disambiguating city/campus/address text; Core resolves actual cached names."""
-    return re.sub(r"\s+", " ", text).strip()[:160]
+    """Keep disambiguating city/campus/address text; expand common abbreviations for POI lookup."""
+    normalized = re.sub(r"\s+", " ", text).strip()
+    for pattern, replacement in _PLACE_ABBREVIATIONS:
+        normalized = pattern.sub(replacement, normalized)
+    return normalized[:160]
 
 
 class ListingTools:
