@@ -670,6 +670,11 @@ class ListingAsk:
                     payload_bytes=len(json.dumps(payload, ensure_ascii=False).encode()), latency_ms=round((time.perf_counter() - started) * 1000))
         ids = result["listingIds"]
         if not ids:
+            if not more and criteria.get("target") and scope:
+                from homespace_ai.application.nearby_search_fallback import alternatives
+                fallback = await alternatives(self, request_id, criteria, persist, scope)
+                if fallback:
+                    return fallback
             return self._no_results(request_id, persist, criteria, result, more=bool(exclude), scope=scope)
         full, gone = await self._details(ids, request_id)
         allowed = rs.categories(criteria)
