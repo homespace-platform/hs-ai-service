@@ -433,6 +433,16 @@ def boundary_area(state: dict[str, Any] | None) -> str | None:
     return hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()[:24]
 
 
+def _budget_ceiling_key(state: dict[str, Any] | None) -> list[tuple[str, str, str]]:
+    return sorted(
+        (c["field"], c["op"], str(c["value"]))
+        for c in (state or {}).get("constraints") or []
+        if c.get("strength") == "hard"
+        and c.get("field") in {"rent.monthly_amount", "price_amount", "cost.fixed_monthly_total"}
+        and c.get("op") in {"lt", "lte"}
+    )
+
+
 def boundary_turn(previous: dict | None, current: dict, *, more: bool, within: bool) -> bool:
     if more or within:
         return False
@@ -440,7 +450,10 @@ def boundary_turn(previous: dict | None, current: dict, *, more: bool, within: b
     last = before.get("boundaryArea")
     if not last and (before.get("shown") or {}).get("ids"):
         last = boundary_area(before)  # Existing conversations must not repeat the same area's advice.
-    return boundary_area(current) != last or last is None
+    if boundary_area(current) != last or last is None:
+        return True
+    # Re-evaluate boundary value advice when the customer changes their budget ceiling in the same area.
+    return bool(_budget_ceiling_key(current)) and _budget_ceiling_key(current) != _budget_ceiling_key(before)
 
 
 def boundary_fingerprint(state: dict[str, Any]) -> str:

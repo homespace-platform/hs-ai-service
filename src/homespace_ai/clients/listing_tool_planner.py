@@ -148,7 +148,7 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "For 'ưu tiên phòng rộng, nội thất không quan trọng': area_m2 HIGHER and room.furnishing_status IGNORE. These only guide optional value advice, "
         "never add numeric area constraints or require UNFURNISHED. Omitted priorities persist; reverse an old one by updating its direction or removing valuePriorities.",
         "Keep the original budget unchanged for search_listings, including pagination. The application may separately fetch a bounded "
-        "boundary pool between that budget ceiling and ceiling+VND500000, then judge it against ALL displayed rooms and the tenant's needs. "
+        "boundary pool above that budget ceiling (tiered by budget range), then judge it against ALL displayed rooms and the tenant's needs. "
         "This optional pool is outside the main budget and never counts as main matches or changes CURRENT_STATE. Only genuinely worthwhile "
         "contextual advantages justify one text suggestion; a perk already available in a cheaper displayed room is not enough. "
         "boundaryAdvice=null keeps the previous policy; DENY for 'không thể tăng', 'không được vượt', budget at absolute limit, no suggestions, "
@@ -159,7 +159,7 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "Budget: 'dưới X' lt, 'tối đa/không quá X' lte, 'trên X' gt, 'ít nhất/từ X trở lên' gte. Money in VND digits (3tr/3 củ = 3000000). "
         "Monthly rent uses rent.monthly_amount (per-person prices need context.occupants). 'Tổng chi phí mỗi tháng' uses cost.fixed_monthly_total "
         "with context occupants/motorbikes/cars; electricity/water usage only if the customer gave kWh/m³ (cost.estimated_monthly_total).",
-        "A plain rental amount in 'cần tìm nhà 6 triệu' is a rent.monthly_amount lte 6000000 budget. "
+        "A plain rental amount in 'cần tìm nhà 6 triệu' or a short budget refinement like '5 triệu thì sao' is a hard rent.monthly_amount lte budget (not approx). "
         "Never lose it because the message also describes a life plan or personal context. Salary/income is not rent.",
         "N people: context.occupants=N and occupancy.max_occupants gte N. Vehicles go to context. Bedrooms/people are never the result count.",
         "Category only when named: phòng trọ/nhà trọ=ROOM, căn hộ/chung cư/studio=APARTMENT, nhà nguyên căn=HOUSE. 'phòng/chỗ ở' or a persona adds no category. "

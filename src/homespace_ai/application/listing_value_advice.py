@@ -47,6 +47,22 @@ _RANKS = {"restroomType": {"SHARED": 0, "PRIVATE": 1}, "kitchenType": {"NONE": 0
           "furnishingStatus": {"UNFURNISHED": 0, "BASIC": 1, "PARTIALLY_FURNISHED": 1, "FULLY_FURNISHED": 2, "LUXURY": 3}}
 
 
+BOUNDARY_EXTRA_RATIO = Decimal("0.20")
+
+
+def max_extra_monthly(ceiling: Decimal) -> Decimal:
+    """Tiered above-budget allowance: <=5M: +1M, <=10M: +2M, <=20M: +3M, >20M: +20% (min +4M)."""
+    if ceiling <= 0:
+        return Decimal(0)
+    if ceiling <= Decimal("5000000"):
+        return Decimal("1000000")
+    if ceiling <= Decimal("10000000"):
+        return Decimal("2000000")
+    if ceiling <= Decimal("20000000"):
+        return Decimal("3000000")
+    return max(Decimal("4000000"), (ceiling * BOUNDARY_EXTRA_RATIO).quantize(Decimal("1")))
+
+
 def number(value: Any) -> Decimal:
     if isinstance(value, bool):
         raise ListingToolError("Invalid boundary number")
@@ -472,9 +488,10 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
             or any(item.get("status") != "PUBLISHED" for item in main_listings)):
         return None
     ceiling, extra = number(boundary.get("budgetCeiling") or 0), number(boundary.get("maxExtraMonthly") or 0)
-    if (ceiling <= 0 or not 0 < extra <= 500000) and not recommend_main:
+    allowed_extra = max_extra_monthly(ceiling)
+    if (ceiling <= 0 or not 0 < extra <= allowed_extra) and not recommend_main:
         raise ListingToolError("Invalid budget boundary")
-    if criteria.get("boundaryAdvice") == "DENY" or ceiling <= 0 or not 0 < extra <= 500000:
+    if criteria.get("boundaryAdvice") == "DENY" or ceiling <= 0 or not 0 < extra <= allowed_extra:
         candidates = []
     allow_at_ceiling = any(c.get("strength") == "hard" and c.get("field") in {"rent.monthly_amount", "price_amount"}
                            and c.get("op") == "lt" and number(c.get("value")) == ceiling

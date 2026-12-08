@@ -317,8 +317,9 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
     if not bounds:
         # An explicit rental amount must survive a planner omission, also on later turns.
         named_wards, named_cities = explicit_names(question)
-        rental_request = re.search(r"\b(?:tim|thue|ngan sach|tien thue|gia thue)\b",text)
-        if (named_wards or named_cities or legacy_thu_duc_area(question) or rental_request) and not re.search(r"\b(?:luong|thu nhap)\b",text):
+        rental_request = re.search(r"\b(?:tim|thue|ngan sach|tien thue|gia thue)\b", text)
+        followup_budget = bool(state and len(text.split()) <= 10 and not re.search(r"\b(?:khoang|tam|chung|xap xi)\b", text))
+        if (named_wards or named_cities or legacy_thu_duc_area(question) or rental_request or followup_budget) and not re.search(r"\b(?:luong|thu nhap)\b", text):
             amounts = list(re.finditer(_MONEY_TEXT, text))
             if len(amounts) == 1 and not _fee_amount(text, amounts[0].start()):
                 amount = _money_text(*amounts[0].groups())
@@ -345,6 +346,7 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
             if same:
                 for c in same:
                     c["op"] = op
+                    c["strength"] = "hard"
             else:
                 constraints.append({"field": budget_field, "op": op, "value": str(int(amount)), "strength": "hard"})
 

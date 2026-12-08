@@ -731,10 +731,12 @@ class ListingAsk:
                         boundary_check = {"status": "CHECKING", "reason": "CANDIDATE_LOOKUP", "candidateCount": 0}
                         try:
                             boundary = await self.tools.value_opportunity(payload, displayed_ids, seen_boundary)
+                            if hasattr(self.tools, "expand_boundary_candidates"):
+                                boundary = await self.tools.expand_boundary_candidates(payload, boundary, displayed_ids, seen_boundary)
                             boundary_check["candidateCount"] = len(boundary["candidateIds"])
+                            ceiling = value_advice.number(boundary.get("budgetCeiling") or 0)
                             maximum = value_advice.number(boundary.get("maxExtraMonthly") or 0)
-                            comparable = (value_advice.number(boundary.get("budgetCeiling") or 0) > 0
-                                          and 0 < maximum <= 500000)
+                            comparable = (ceiling > 0 and 0 < maximum <= value_advice.max_extra_monthly(ceiling))
                             if comparable:
                                 boundary_check["maxExtraMonthly"] = int(maximum)
                             if not comparable:
