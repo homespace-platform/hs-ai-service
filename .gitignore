@@ -67,5 +67,6 @@ coverage.xml
 # Local HuggingFace / embedding model cache
 models_cache/
 
-
-
+# Local AI quality evaluation responses (keep the blank template tracked).
+tests/eval/results/quality_100_answers_*.jsonl
+!tests/eval/results/quality_100_answers_template.jsonl
