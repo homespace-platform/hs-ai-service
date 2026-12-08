@@ -17,7 +17,7 @@ from homespace_ai.application.renter_dates import resolve as resolve_dates
 from homespace_ai.application.renter_search_state import CONTEXT_KEYS, categories as state_categories
 from homespace_ai.application.vietnamese_text import fold_text
 from homespace_ai.application.renter_guidance import profile_update, explicit_open_slots
-from homespace_ai.application.listing_street import street_mentions, administrative_text
+from homespace_ai.application.listing_street import excluded_street_mentions, street_mentions, administrative_text
 
 # Nationwide browse was removed from web/Core; chat search always needs a place.
 HYPOTHETICAL = re.compile(r"\b(?:neu|gia su|gia nhu)\b.{0,40}\b(?:thi sao|thi the nao|thi co|the nao)\b")
@@ -354,15 +354,23 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
     if DROP_WORDS.search(text):
         kept = []
         for c in constraints:
-            negative = c["op"] == "ne" or str(c["value"]).lower() == "false"
-            if negative and (c["field"].startswith(("amenity.", "furnishing.", "room.has_", "house.has_")) or c["field"] in {"media.IMAGE", "media.VIDEO"}):
+            negative = c["op"] == "ne" or str(c["value"]).lower() in {"false", "not_allowed"}
+            if negative and (c["field"].startswith(("amenity.", "furnishing.", "room.has_", "house.has_", "policy."))
+                             or c["field"] in {"media.IMAGE", "media.VIDEO"}):
                 remove.append(c["field"])
             else:
                 kept.append(c)
         constraints = kept
-    # "Mình không hút thuốc" describes the renter, not a house rule they require.
-    if SELF_DESCRIPTION.search(text) and not RULE_WORDS.search(text):
+    # "Mình không hút thuốc" / "không nuôi thú cưng" describes the renter, not a house rule they require;
+    # if a prior policy filter exists in state, clear it instead of turning it into policy != ALLOWED.
+    no_pets = bool(re.search(r"\b(?:khong|ko|bo|xoa)\s+(?:can\s+)?(?:nuoi\s+)?(?:thu cung|vat nuoi|cho meo|cho|meo)\b", text))
+    no_smoke = bool(re.search(r"\b(?:khong|ko|bo|xoa)\s+(?:can\s+)?hut thuoc\b", text))
+    if (SELF_DESCRIPTION.search(text) or no_pets or no_smoke) and not RULE_WORDS.search(text):
         constraints = [c for c in constraints if not c["field"].startswith("policy.")]
+        if no_pets:
+            remove.append("policy.petPolicy.value")
+        if no_smoke:
+            remove.append("policy.smokingPolicy.value")
 
     # Balcony/parking: do not narrow a generic need to a guessed type or fee.
     if re.search(r"\bban cong\b", text):
@@ -422,10 +430,19 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         remove.append("keyword")
 
     streets = street_mentions(question)
-    on_street = not drop_street and len(streets) == 1 and not re.search(
-        r"\b(?:gan|quanh|sat|canh|doi dien|cach)\s+$", fold_text(question[:streets[0][1]]))
+    excluded_streets = excluded_street_mentions(question)
+    excluded_street_keys = {admin_key(name) for name in excluded_streets}
+    positive_streets = [(name, s, e) for name, s, e in streets if admin_key(name) not in excluded_street_keys]
+    on_street = not drop_street and len(positive_streets) == 1 and not re.search(
+        r"\b(?:gan|quanh|sat|canh|doi dien|cach)\s+$", fold_text(question[:positive_streets[0][1]]))
+    if excluded_street_keys:
+        constraints = [c for c in constraints if not (
+            c["field"] == "street" and admin_key(str(c["value"])) in excluded_street_keys)]
+        if any(c.get("field") == "street" and admin_key(str(c.get("value"))) in excluded_street_keys
+               for c in (state or {}).get("constraints", [])):
+            remove.append("street")
     if on_street:
-        street = streets[0][0]
+        street = positive_streets[0][0]
         # A model may mistake 'Phan Văn Trị' for a ward or forget the street entirely.
         # Use the customer's explicit street phrase and resolve only administrative text outside it.
         from homespace_ai.application.renter_guidance import explicit_location

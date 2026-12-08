@@ -41,13 +41,17 @@ def new_search(question: str, previous: dict[str, Any] | None) -> bool:
     text = fold_text(question)
     if re.search(r"\b(?:tim them|xem them|tiep|giu|van|doi sang|chuyen sang|thay bang|phong khac|nha khac|can khac|tro khac)\b", text):
         return False
-    if not re.search(r"^(?:(?:the con|vay con|con)\s+)?(?:(?:toi|minh|em|tui|cho toi|cho minh)\s+)?(?:(?:muon|can)\s+)?"
-                     r"(?:(?:tim|kiem|thue)\s+)?(?:phong|nha|can ho|chung cu|tro|cho o)\b", text):
+    starts_request = bool(re.search(
+        r"^(?:(?:the con|vay con|con)\s+)?(?:(?:toi|minh|em|tui|cho toi|cho minh)\s+)?(?:(?:muon|can)\s+)?"
+        r"(?:(?:tim|kiem|thue)\s+)?(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
+    explicit_request = bool(re.search(
+        r"\b(?:(?:muon|can)\s+)?(?:tim|kiem|thue)\s+(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
+    if not (starts_request or explicit_request):
         return False
     if re.match(r"^(?:phong|nha|can)\s+(?:so\s+\d+|nay|do|nao)\b", text):
         return False
-    area = re.search(r"\b(?:o|tai|gan)\s+([a-z][a-z0-9]*(?:\s+[a-z0-9]+){0,5})", text)
-    return bool(area and not re.match(r"(?:mot minh|mot nguoi|ghep|duoc|the nao)\b", area[1]))
+    areas = list(re.finditer(r"\b(?:o|tai|gan)\s+([a-z][a-z0-9]*(?:\s+[a-z0-9]+){0,5})", text))
+    return any(not re.match(r"(?:mot minh|mot nguoi|ghep|duoc|the nao|nha|chung|rieng|lau dai|ngan han)\b", m[1]) for m in areas)
 
 
 def empty_state() -> dict[str, Any]:
