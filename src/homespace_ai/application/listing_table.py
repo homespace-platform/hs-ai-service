@@ -394,6 +394,14 @@ def _title(item: dict[str, Any]) -> str:
     return _label(item.get("title") or "") or UNKNOWN
 
 
+def listing_link_line(item: dict[str, Any]) -> str:
+    title = _title(item)
+    identifier = str(item.get("id") or "")
+    link = f"[{title}](/rent/{identifier})" if LISTING_ID.match(identifier) else title
+    parts = [p for p in (_price(item), _area(item)) if p and p != UNKNOWN]
+    return f"- {link}" + (f" — {' · '.join(parts)}" if parts else "")
+
+
 def _image(item: dict[str, Any], name: str) -> str:
     url = cover_url(item)
     if not url:

@@ -348,6 +348,26 @@ class ListingTools:
         return {"arguments": {"filters": arguments.get("filters", []), "sort": arguments.get("sort", "newest"),
                               "limit": arguments.get("limit", 5), "nearby": nearby}}
 
+    async def extra_listings(self, payload: dict[str, Any], limit: int = 4) -> list[dict[str, Any]]:
+        """Fetch up to `limit` extra listing details for direct footer links."""
+        import asyncio
+        capped = max(1, min(limit, 4))
+        result = await self.search_v2({**payload, "limit": capped, "evidence": False})
+        excluded = set(payload.get("excludeIds") or [])
+        ids = [i for i in result["listingIds"] if i not in excluded][:capped]
+        if not ids:
+            return []
+        semaphore = asyncio.Semaphore(4)
+
+        async def read_one(identifier: str) -> dict[str, Any] | None:
+            async with semaphore:
+                try:
+                    return await self.detail(identifier)
+                except ListingToolError:
+                    return None
+
+        return [item for item in await asyncio.gather(*(read_one(i) for i in ids)) if item is not None]
+
     @staticmethod
     def _json(response: Any) -> dict[str, Any]:
         try:
