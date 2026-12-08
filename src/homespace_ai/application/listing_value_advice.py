@@ -47,6 +47,22 @@ _RANKS = {"restroomType": {"SHARED": 0, "PRIVATE": 1}, "kitchenType": {"NONE": 0
           "furnishingStatus": {"UNFURNISHED": 0, "BASIC": 1, "PARTIALLY_FURNISHED": 1, "FULLY_FURNISHED": 2, "LUXURY": 3}}
 
 
+BOUNDARY_EXTRA_RATIO = Decimal("0.20")
+
+
+def max_extra_monthly(ceiling: Decimal) -> Decimal:
+    """Tiered above-budget allowance: <=5M: +1M, <=10M: +2M, <=20M: +3M, >20M: +20% (min +4M)."""
+    if ceiling <= 0:
+        return Decimal(0)
+    if ceiling <= Decimal("5000000"):
+        return Decimal("1000000")
+    if ceiling <= Decimal("10000000"):
+        return Decimal("2000000")
+    if ceiling <= Decimal("20000000"):
+        return Decimal("3000000")
+    return max(Decimal("4000000"), (ceiling * BOUNDARY_EXTRA_RATIO).quantize(Decimal("1")))
+
+
 def number(value: Any) -> Decimal:
     if isinstance(value, bool):
         raise ListingToolError("Invalid boundary number")
@@ -81,6 +97,31 @@ def eligible(question: str, criteria: dict, payload: dict, listings: list[dict],
 def formatted(value: Any) -> str:
     result = number(value)
     return f"{result:,.0f}".replace(",", ".") if result == result.to_integral() else format(result.normalize(), "f").replace(".", ",")
+
+
+def preferred_monthly_rent(criteria: dict) -> Decimal | None:
+    for item in reversed(criteria.get("constraints") or []):
+        if (item.get("field") in {"rent.monthly_amount", "price_amount"}
+                and item.get("op") == "approx" and item.get("strength") == "preference"):
+            amount = number(item.get("value"))
+            return amount if amount > 0 else None
+    return None
+
+
+def rent_preference_note(item: dict, criteria: dict) -> str:
+    preferred = preferred_monthly_rent(criteria)
+    price = item.get("pricing") or {}
+    if preferred is None or price.get("currency") != "VND" or price.get("unit") not in {"MONTH", "ROOM_MONTH"}:
+        return ""
+    try:
+        rent = number(price.get("amount"))
+    except ListingToolError:
+        return ""
+    if rent == preferred:
+        return "Giá thuê đúng mức dự kiến; các khoản phí khác cần xem riêng."
+    direction = "cao hơn" if rent > preferred else "thấp hơn"
+    return (f"Giá thuê {formatted(rent)}đ/tháng, {direction} {formatted(abs(rent - preferred))}đ/tháng "
+            f"so với mức dự kiến {formatted(preferred)}đ/tháng; chưa tính các khoản phí khác.")
 
 
 def _snake(value: str) -> str:
@@ -447,9 +488,10 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
             or any(item.get("status") != "PUBLISHED" for item in main_listings)):
         return None
     ceiling, extra = number(boundary.get("budgetCeiling") or 0), number(boundary.get("maxExtraMonthly") or 0)
-    if (ceiling <= 0 or not 0 < extra <= 500000) and not recommend_main:
+    allowed_extra = max_extra_monthly(ceiling)
+    if (ceiling <= 0 or not 0 < extra <= allowed_extra) and not recommend_main:
         raise ListingToolError("Invalid budget boundary")
-    if criteria.get("boundaryAdvice") == "DENY" or ceiling <= 0 or not 0 < extra <= 500000:
+    if criteria.get("boundaryAdvice") == "DENY" or ceiling <= 0 or not 0 < extra <= allowed_extra:
         candidates = []
     allow_at_ceiling = any(c.get("strength") == "hard" and c.get("field") in {"rent.monthly_amount", "price_amount"}
                            and c.get("op") == "lt" and number(c.get("value")) == ceiling
@@ -494,14 +536,20 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
     pool = _prioritized_pool(pool, criteria)
     budget_constraints = [c for c in criteria.get("constraints") or [] if c.get("strength") == "hard"
                           and c.get("field") in {"rent.monthly_amount", "price_amount"} and c.get("op") in {"lt", "lte"}]
-    retained_criteria = {k: criteria.get(k) for k in ("constraints", "alternatives", "location", "target", "nearby", "context", "sort", "unsupported", "needs", "valuePriorities", "renterProfile")}
+    retained_criteria = {k: criteria.get(k) for k in ("constraints", "alternatives", "location", "target", "nearby", "context", "sort", "unsupported", "needs", "futurePlans", "valuePriorities", "renterProfile")}
     retained_criteria["constraints"] = [c for c in criteria.get("constraints") or [] if c not in budget_constraints]
+    preferred_rent = preferred_monthly_rent(criteria)
     evidence = {"budgetCeiling": ceiling, "maxExtraMonthly": extra, "budgetField": boundary.get("budgetField"), "today": today,
+                "preferredMonthlyRent": preferred_rent,
                 "candidateBudgetLimit": ceiling + extra, "mainBudgetConstraints": budget_constraints, "recommendMain": recommend_main,
                 "boundaryPolicy": criteria.get("boundaryAdvice", "AUTO"), "confirmedCriteria": retained_criteria,
                 "mainRecommendationAllowedIds": [i for i in (main_ids if focus in {"NEARBY", "COST", "SPACE", "AMENITIES"} else main_selection_ids(main_listings, criteria))
                     if not any((item.get("_costEvidence") or {}).get(k) is False for item in main_listings if item["id"] == i for k in ("motorbikesAllowed", "carsAllowed"))],
                 "mainListings": [{"id": item["id"], "rent": item.get("pricing", {}).get("amount"),
+                                  "rentDifferenceFromPreference": (number(item["pricing"]["amount"]) - preferred_rent
+                                      if preferred_rent is not None and item.get("pricing", {}).get("amount") is not None
+                                      and item.get("pricing", {}).get("currency") == "VND"
+                                      and item.get("pricing", {}).get("unit") in {"MONTH", "ROOM_MONTH"} else None),
                                   "usefulReasonFields": useful_main_fields(mains[item["id"]], {i:f for i,f in mains.items() if i!=item["id"]}, criteria),
                                   "factColumn": column} for column, item in enumerate(main_listings)],
                 "candidates": [{"id": item["id"], "rent": item["rent"], "budgetOverrun": item["rent"] - ceiling,
@@ -511,6 +559,11 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
                 "factMatrix": _judge_matrix(list(mains.values()) + [item["facts"] for item in pool.values()]),
                 "readAt": boundary.get("readAt")}
     evidence["recommendationFocus"] = focus
+    from homespace_ai.application.renter_consultation import source_quotes, validate as validate_consultation
+    quotes = source_quotes(criteria)
+    if quotes:
+        evidence["consultationQuotes"] = quotes
+        evidence["questionsAlreadyAsked"] = criteria.get("guidanceAsked") or []
     if compare_priorities:
         evidence["priorityOptions"] = {}
         for objective in ("COST", "SPACE", "AMENITIES"):
@@ -529,6 +582,7 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
     decision = await generator.generate_value_advice(question=question, evidence=evidence)
     if not isinstance(decision, dict):
         raise ListingToolError("Invalid boundary decision")
+    consultation = validate_consultation(decision.get("contextAdvice"), quotes)
     main = _main_recommendation(decision.get("mainRecommendation"), mains, main_listings, criteria,
                                 focus=focus) if recommend_main else None
     priorities = []
@@ -568,8 +622,8 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
         boundary_outcome = {"status": "UNAVAILABLE", "reason": "INVALID_BOUNDARY_EVIDENCE"}
     if profile_comparison and recommend_main:
         rows = profile_assessments(decision.get("profileAssessments"), mains, criteria)
-        return {"main": main, "boundary": suggestion, "profileAssessments": rows}
-    return {"main": main, "boundary": suggestion, "priorities": priorities,
+        return {"main": main, "boundary": suggestion, "profileAssessments": rows, "contextAdvice": consultation}
+    return {"main": main, "boundary": suggestion, "priorities": priorities, "contextAdvice": consultation,
             "boundaryOutcome": boundary_outcome} if recommend_main else suggestion
 
 
@@ -637,7 +691,7 @@ def _main_recommendation(raw, mains: dict, listings: list[dict], criteria: dict,
             fact = mains[identifier].get(path)
             if fact is not None and not _ignored(fact, criteria):
                 reasons.append({"field": path, "label": fact["label"], "display": _display(fact), "value": fact["value"]})
-    if not reasons:
+    if not reasons and len(mains) != 1:
         return None
     # A shared benefit may separate a subgroup but cannot justify selecting one of its equal peers.
     for peer_id, peer in mains.items():

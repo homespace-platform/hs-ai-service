@@ -6,12 +6,13 @@ Prices, availability and every listing fact are re-read from Core before each an
 
 import hashlib
 import json
+import re
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
-from homespace_ai.application.vietnamese_text import VietnamesePattern
+from homespace_ai.application.vietnamese_text import VietnamesePattern, fold_text
 
 STATE_VERSION = 1
 CONTEXT_VERSION = 2
@@ -31,10 +32,32 @@ RESET = VietnamesePattern(
     r"không giữ (?:các )?(?:tiêu chí|điều kiện|yêu cầu) cũ")
 
 
+def new_search(question: str, previous: dict[str, Any] | None) -> bool:
+    """A complete fresh rental request starts a new search; short refinements keep state."""
+    if not previous:
+        return False
+    if RESET.search(question):
+        return True
+    text = fold_text(question)
+    if re.search(r"\b(?:tim them|xem them|tiep|giu|van|doi sang|chuyen sang|thay bang|phong khac|nha khac|can khac|tro khac)\b", text):
+        return False
+    starts_request = bool(re.search(
+        r"^(?:(?:the con|vay con|con)\s+)?(?:(?:toi|minh|em|tui|cho toi|cho minh)\s+)?(?:(?:muon|can)\s+)?"
+        r"(?:(?:tim|kiem|thue)\s+)?(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
+    explicit_request = bool(re.search(
+        r"\b(?:(?:muon|can)\s+)?(?:tim|kiem|thue)\s+(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
+    if not (starts_request or explicit_request):
+        return False
+    if re.match(r"^(?:phong|nha|can)\s+(?:so\s+\d+|nay|do|nao)\b", text):
+        return False
+    areas = list(re.finditer(r"\b(?:o|tai|gan)\s+([a-z][a-z0-9]*(?:\s+[a-z0-9]+){0,5})", text))
+    return any(not re.match(r"(?:mot minh|mot nguoi|ghep|duoc|the nao|nha|chung|rieng|lau dai|ngan han)\b", m[1]) for m in areas)
+
+
 def empty_state() -> dict[str, Any]:
     return {"version": STATE_VERSION, "revision": 0, "turn": 0, "constraints": [], "alternatives": [],
             "location": None, "nationwide": False, "target": None, "nearby": [], "context": {},
-            "sort": None, "keyword": None, "unsupported": [], "pending": None, "needs": [], "valuePriorities": [],
+            "sort": None, "keyword": None, "unsupported": [], "pending": None, "needs": [], "futurePlans": [], "valuePriorities": [],
             "renterProfile": {}, "intakeOpen": [], "guidanceAsked": [],
             "boundaryAdvice": "AUTO", "boundaryArea": None, "boundarySeen": {"fingerprint": None, "ids": []},
             "shown": {"fingerprint": None, "ids": []},
@@ -113,8 +136,10 @@ def sanitize(raw: Any) -> dict[str, Any] | None:
                             for u in (raw.get("unsupported") or [])[:10] if isinstance(u, dict) and u.get("code")]
     notes = raw.get("needs") if isinstance(raw.get("needs"), list) else []
     state["needs"] = list(dict.fromkeys(note.strip()[:220] for note in notes if isinstance(note, str) and note.strip()))[-6:]
+    plans = raw.get("futurePlans") if isinstance(raw.get("futurePlans"), list) else []
+    state["futurePlans"] = list(dict.fromkeys(plan.strip()[:220] for plan in plans if isinstance(plan, str) and plan.strip()))[-4:]
     profile = raw.get("renterProfile") if isinstance(raw.get("renterProfile"), dict) else {}
-    from homespace_ai.application.renter_guidance import PERSONAS
+    from homespace_ai.application.renter_guidance import PERSONAS, occupancy_only
     state["renterProfile"] = {k: v for k, v in profile.items() if (k == "persona" and isinstance(v, str) and v in PERSONAS)
                               or (k in {"studyPlace", "workPlace"} and isinstance(v, str) and 0 < len(v) <= 160)
                               or (k == "description" and isinstance(v, str) and 0 < len(v) <= 220)}
@@ -122,6 +147,9 @@ def sanitize(raw: Any) -> dict[str, Any] | None:
     groups = profile.get("adviceGroups")
     if isinstance(groups, list) and len(groups) <= 4 and all(isinstance(g, str) and g in ADVICE_GROUPS for g in groups):
         state["renterProfile"]["adviceGroups"] = list(dict.fromkeys(groups))
+    if (state["renterProfile"].get("persona") == "OTHER"
+            and occupancy_only(state["renterProfile"].get("description") or "")):
+        state["renterProfile"] = {}
     state["intakeOpen"] = [slot for slot in (raw.get("intakeOpen") or []) if isinstance(slot, str) and slot in {"CATEGORY", "BUDGET", "OCCUPANTS"}][:3]
     state["guidanceAsked"] = [text[:250] for text in raw.get("guidanceAsked") or [] if isinstance(text, str)][-6:]
     priorities = raw.get("valuePriorities") if isinstance(raw.get("valuePriorities"), list) else []
@@ -177,6 +205,8 @@ def bound(op: str) -> str:
 def _supersedes(new: dict[str, Any], old: dict[str, Any]) -> bool:
     if new["field"] != old["field"]:
         return False
+    if new["field"] == "street":
+        return True
     if new["op"] == "contains" and old["op"] == "contains":
         return str(new["value"]).casefold() == str(old["value"]).casefold()
     if new["strength"] != old["strength"] and bound(new["op"]) == bound(old["op"]):
@@ -215,6 +245,8 @@ def merge(previous: dict[str, Any] | None, update: dict[str, Any], question: str
         elif code == "needs":
             base["needs"] = []
             base["valuePriorities"] = []
+        elif code == "futurePlans":
+            base["futurePlans"] = []
         elif code == "valuePriorities":
             base["valuePriorities"] = []
         elif code == "renterProfile":
@@ -291,6 +323,8 @@ def merge(previous: dict[str, Any] | None, update: dict[str, Any], question: str
     base["unsupported"] = base["unsupported"][-10:]
     base["needs"] = list(dict.fromkeys(base.get("needs", []) + [note[:220] for note in update.get("needs") or []
                                                                if isinstance(note, str) and note.strip()]))[-6:]
+    base["futurePlans"] = list(dict.fromkeys(base.get("futurePlans", []) + [plan[:220] for plan in update.get("futurePlans") or []
+                                                                if isinstance(plan, str) and plan.strip()]))[-4:]
     priorities = {item["field"]: item for item in base.get("valuePriorities") or []}
     for item in update.get("valuePriorities") or []:
         if isinstance(item, dict) and isinstance(item.get("field"), str):
@@ -371,9 +405,12 @@ def without(state: dict[str, Any], removed: list[dict[str, Any]]) -> dict[str, A
 
 
 def has_scope(state: dict[str, Any]) -> bool:
-    """Search needs a place: ward/city, or a chosen landmark. Nationwide browse is not supported."""
+    """A named street is a bounded address search even without a city."""
     location = state.get("location") or {}
-    return bool(location.get("wardId") or location.get("cityId") or state.get("target"))
+    street = any(c.get("field") == "street" and c.get("op") in {"eq", "contains"}
+                 and c.get("strength") == "hard" and str(c.get("value") or "").strip()
+                 for c in state.get("constraints") or [])
+    return bool(location.get("wardId") or location.get("cityId") or state.get("target") or street)
 
 
 def fingerprint(state: dict[str, Any]) -> str:
@@ -400,6 +437,16 @@ def boundary_area(state: dict[str, Any] | None) -> str | None:
     return hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()[:24]
 
 
+def _budget_ceiling_key(state: dict[str, Any] | None) -> list[tuple[str, str, str]]:
+    return sorted(
+        (c["field"], c["op"], str(c["value"]))
+        for c in (state or {}).get("constraints") or []
+        if c.get("strength") == "hard"
+        and c.get("field") in {"rent.monthly_amount", "price_amount", "cost.fixed_monthly_total"}
+        and c.get("op") in {"lt", "lte"}
+    )
+
+
 def boundary_turn(previous: dict | None, current: dict, *, more: bool, within: bool) -> bool:
     if more or within:
         return False
@@ -407,13 +454,16 @@ def boundary_turn(previous: dict | None, current: dict, *, more: bool, within: b
     last = before.get("boundaryArea")
     if not last and (before.get("shown") or {}).get("ids"):
         last = boundary_area(before)  # Existing conversations must not repeat the same area's advice.
-    return boundary_area(current) != last or last is None
+    if boundary_area(current) != last or last is None:
+        return True
+    # Re-evaluate boundary value advice when the customer changes their budget ceiling in the same area.
+    return bool(_budget_ceiling_key(current)) and _budget_ceiling_key(current) != _budget_ceiling_key(before)
 
 
 def boundary_fingerprint(state: dict[str, Any]) -> str:
     """Advice is also scoped to preferences; its history never resets the main pagination."""
     preferences = sorted((c["field"], c["op"], str(c["value"])) for c in state["constraints"] if c["strength"] == "preference")
-    return hashlib.sha256(json.dumps([fingerprint(state), preferences, state.get("needs") or [], state.get("valuePriorities") or [], state.get("renterProfile") or {}], ensure_ascii=False).encode()).hexdigest()[:24]
+    return hashlib.sha256(json.dumps([fingerprint(state), preferences, state.get("needs") or [], state.get("futurePlans") or [], state.get("valuePriorities") or [], state.get("renterProfile") or {}], ensure_ascii=False).encode()).hexdigest()[:24]
 
 
 def boundary_exclusions(state: dict[str, Any]) -> list[str]:
@@ -441,7 +491,11 @@ def core_request(state: dict[str, Any], *, limit: int, scope_ids: list[str] | No
     leaves: list[dict[str, Any]] = [_leaf(c) for c in state["constraints"] if c["strength"] == "hard"]
     location = state.get("location") or {}
     if location.get("wardId"):
-        leaves.append({"field": "ward_id", "op": "eq", "value": location["wardId"]})
+        ward = {"field": "ward_id", "op": "eq", "value": location["wardId"]}
+        # Some published addresses still carry an old ward code while keeping the
+        # correct ward name. Match either within the confirmed city.
+        leaves.append({"any": [ward, {"field": "ward", "op": "eq", "value": location["ward"]}]}
+                      if location.get("ward") and location.get("cityId") else ward)
     if location.get("cityId"):
         leaves.append({"field": "city_id", "op": "eq", "value": location["cityId"]})
     alternatives = [[_leaf(c) for c in group if c["strength"] == "hard"] for group in state["alternatives"]]

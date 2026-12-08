@@ -12,6 +12,12 @@ _END = re.compile(
     r"co\s+(?:wc|ban cong|thang may|bep|noi that)|khong\s+(?:chung|noi that)|va\s+(?:gia|co|cho))\b")
 
 
+_EXCLUDE_PREFIX = re.compile(
+    r"\b(?:tranh|tru|ngoai tru|bo qua|dung\s+(?:o|lay|tim|chon)|khong\s+(?:o|lay|muon\s+o|tim\s+o|chon))\s+$"
+)
+_TRAILING_PARTICLE = re.compile(r"\s+(?:ra|di|nhe|nha|nua|thoi)$")
+
+
 def street_mentions(question: str) -> list[tuple[str, int, int]]:
     text = unicodedata.normalize("NFC", question)
     folded = fold_text(text)
@@ -25,9 +31,26 @@ def street_mentions(question: str) -> list[tuple[str, int, int]]:
         end = _END.search(folded, prefix.end())
         stop = end.start() if end else len(text)
         name = text[prefix.end():stop].strip(" .:-")
+        particle = _TRAILING_PARTICLE.search(fold_text(name))
+        if particle and len(name[:particle.start()].split()) >= 1:
+            name = name[:particle.start()].strip(" .:-")
+        repeated_count = re.search(r"\s+(\d{1,2})$", name)
+        if (repeated_count and not re.search(r"\bso\s+$", fold_text(name[:repeated_count.start()]))
+                and re.search(r"\b" + repeated_count[1] + r"\s+nguoi\b", folded[:prefix.start()])):
+            name = name[:repeated_count.start()].rstrip()
         if name and len(name) <= 120 and len(name.split()) <= 12:
             found.append((name, prefix.start(), stop))
     return found
+
+
+def excluded_street_mentions(question: str) -> list[str]:
+    """Return street names explicitly excluded by 'tránh đường X ra', 'không ở đường X', etc."""
+    text = unicodedata.normalize("NFC", question)
+    excluded = []
+    for name, start, _ in street_mentions(text):
+        if _EXCLUDE_PREFIX.search(fold_text(text[:start])):
+            excluded.append(name)
+    return excluded
 
 
 def administrative_text(question: str) -> str:

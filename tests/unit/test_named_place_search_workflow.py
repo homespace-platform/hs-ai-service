@@ -20,14 +20,14 @@ async def test_fresh_landmark_search_never_offers_a_shortlist_only_poi_tool(monk
     assert "get_listing_nearby_places" not in {t["name"] for t in payload["tools"]}
 
 @pytest.mark.asyncio
-async def test_place_search_intake_retains_target_then_renders_a_regular_table_and_next_page():
+async def test_place_search_starts_immediately_then_retains_target_for_refinement_and_next_page():
     query="Đại học công nghiệp HCM"
     a=make_assistant(search(c("category","eq","ROOM"),place=query),IDS[:7])
     a._require_search_basics=True
     a.tools.places={query:[TARGET]}
     chat=Conversation(a)
     result=await chat.ask("Tôi cần tìm phòng trọ gần Đại học công nghiệp HCM")
-    assert not a.tools.payloads and result.status=="NEEDS_CLARIFICATION"
+    assert len(a.tools.payloads)==1 and result.status=="ANSWERED"
     assert result.listing_context["searchState"]["target"]["placeId"]==TARGET["placeId"]
     a.planner.plan_result=search(c("rent.monthly_amount","lt",4000000),context={"occupants":3})
     result=await chat.ask("Cho 3 người, tiền thuê dưới 4 triệu, cho mình xem 4 phòng")

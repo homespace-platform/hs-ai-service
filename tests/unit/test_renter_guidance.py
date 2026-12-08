@@ -60,7 +60,7 @@ async def test_intake_keeps_known_criteria_then_searches_and_remembers_student_w
     state = first.listing_context["searchState"]
     assert first.status == "NEEDS_CLARIFICATION" and not a.tools.payloads
     assert state["renterProfile"] == {"persona": "STUDENT"} and rs.categories(state) == {"ROOM"}
-    assert state["pending"]["fields"] == ["LOCATION", "BUDGET"]
+    assert state["pending"]["fields"] == ["LOCATION"]
     assert first.suggested_questions and all("[" not in q and "..." not in q for q in first.suggested_questions)
     a.planner.plan_result = complete_plan()
     second = await chat.ask("Gò Vấp, HCM, dưới 3,5 triệu cho 2 người nhé")
@@ -77,6 +77,56 @@ async def test_intake_keeps_known_criteria_then_searches_and_remembers_student_w
     assert "Bạn đang học trường nào" not in third.answer
     assert third.listing_context["searchState"]["context"]["occupants"] == 2
     assert third.listing_context["searchState"]["renterProfile"] == {"persona": "STUDENT"}
+
+
+@pytest.mark.asyncio
+async def test_short_budget_and_thu_duc_searches_before_asking_for_more_needs():
+    a = assistant()
+    a.planner.plan_result = search(c("rent.monthly_amount", "lte", 4000000), ward="Thủ Đức", place="Thủ Đức")
+    result = await a.try_answer("4 triệu ở Thủ Đức", [], "short-search")
+    assert result.status == "ANSWERED" and result.listing_ids
+    assert len(a.tools.payloads) == 1
+    payload = a.tools.payloads[0]
+    assert {"field": "city_id", "op": "eq", "value": "12"} in payload["where"]["all"]
+    assert not any(item.get("field") == "ward_id" for item in payload["where"]["all"])
+    assert payload["keyword"] == "Thủ Đức"
+    assert "Bạn làm nghề gì hoặc đang học ngành nào?" not in result.answer
+
+
+@pytest.mark.asyncio
+async def test_model_basic_clarification_does_not_delay_search_with_known_area():
+    a = assistant()
+    a.planner.plan_result = ToolPlan("ask_clarification", {"missing": ["BUDGET", "CATEGORY"],
+                                                         "question": "Bạn muốn thuê loại nhà nào?", "options": []})
+    result = await a.try_answer("Tìm nhà ở HCM", [], "search-first")
+    assert result.status == "ANSWERED" and result.listing_ids
+    assert len(a.tools.payloads) == 1
+    assert {"field": "city_id", "op": "eq", "value": "12"} in a.tools.payloads[0]["where"]["all"]
+
+
+@pytest.mark.asyncio
+async def test_short_budget_is_kept_when_model_asks_for_location():
+    a = assistant()
+    a.planner.plan_result = ToolPlan("ask_clarification", {"missing": ["LOCATION"],
+                                                         "question": "Bạn muốn thuê ở đâu?", "options": []})
+    result = await a.try_answer("4 triệu ở Thủ Đức", [], "short-clarification")
+    assert result.status == "ANSWERED" and result.listing_ids
+    payload = a.tools.payloads[0]
+    assert {"field": "rent.monthly_amount", "op": "lte", "value": "4000000"} in payload["where"]["all"]
+    assert {"field": "city_id", "op": "eq", "value": "12"} in payload["where"]["all"]
+    assert payload["keyword"] == "Thủ Đức"
+
+
+@pytest.mark.asyncio
+async def test_changing_away_from_thu_duc_clears_its_text_filter():
+    a = assistant()
+    a.planner.plan_result = search(city="HCM")
+    chat = Conversation(a)
+    await chat.ask("4 triệu ở Thủ Đức")
+    a.planner.plan_result = search(ward="Gò Vấp", city="HCM")
+    result = await chat.ask("Đổi sang phường Gò Vấp, HCM")
+    assert result.status == "ANSWERED"
+    assert "keyword" not in a.tools.payloads[-1]
 
 
 @pytest.mark.asyncio

@@ -30,14 +30,15 @@ from homespace_ai.application.vietnamese_text import VietnamesePattern, fold_tex
 from homespace_ai.application.listing_location import LocationClarification, catalog as admin_catalog, resolve_location_filters, recover_location_query
 from homespace_ai.application.listing_evidence import compact_search_listing
 from homespace_ai.application.listing_limits import max_results, requested_count, search_limit
-from homespace_ai.application.listing_table import (SHOW_REQUEST, TABLE_REQUEST, listing_table, requested_sections,
-                                                    section_labels, strip_images, strip_tables)
+from homespace_ai.application.listing_table import (SHOW_REQUEST, TABLE_REQUEST, listing_link_line, listing_table,
+                                                    requested_sections, section_labels, strip_images, strip_tables)
 from homespace_ai.application.nearby_listing_advice import NEARBY_INTENT, answer_nearby
 from homespace_ai.application import renter_search_state as rs
 from homespace_ai.application.renter_criteria import normalize, boundary_policy
 from homespace_ai.application.renter_dates import request_today
 from homespace_ai.application import listing_value_advice as value_advice
 from homespace_ai.application import renter_guidance as guidance
+from homespace_ai.application import renter_consultation as consultation
 from homespace_ai.application.listing_recommendation_explanation import explain as explain_main_choice
 from homespace_ai.application.amenity_intent import ambiguous_amenities
 from homespace_ai.application.answer_context import listing_focus, AnswerContext
@@ -47,7 +48,7 @@ from homespace_ai.application.conversation_guidance import finish
 LISTING_SIGNAL = VietnamesePattern(
     r"\b(tìm|kiếm|còn|so sánh|phòng|căn hộ|chung cư|studio|nhà|trọ|chỗ ở|nơi ở|chỗ thuê|thuê|tin đăng|bài đăng|"
     r"gửi xe|nội thất|tiện ích|ngân sách|triệu|tr/tháng|giá rẻ|rẻ nhất|ở ghép|ở một mình|thang máy|ban công|"
-    r"xem thêm|tin khác)\b")
+    r"xem thêm|tin khác|không cần đường|không lọc theo đường|bỏ đường|xóa đường|loại bỏ đường)\b")
 SEARCH_INTENT = VietnamesePattern(
     r"\b(tìm|(?<!tiết )kiếm|còn phòng|phòng nào|căn nào|nhà nào|so sánh|cần thuê|muốn thuê|cần tìm|muốn tìm|"
     r"chỗ ở|nơi ở|chỗ thuê|cần chỗ|kiếm chỗ|xem thêm|tin khác)\b")
@@ -66,8 +67,7 @@ ADVICE_REQUEST = VietnamesePattern(
     r"tư vấn|gợi ý|nên (?:chọn|thuê|lấy)|phù hợp nhất|tốt nhất|phân tích|đánh giá|nhận xét|"
     r"bao nhiêu|tính (?:thế nào|giúp|tổng)|tổng chi phí|cho (?:tôi|mình|em) biết|giải thích|tại sao|vì sao|"
     r"so với|khác (?:gì|nhau)|ưu (?:điểm|nhược)")
-TABLE_HINT = ("Bấm tên hoặc ảnh để mở tin ở tab mới. Muốn so sánh thêm tiện ích, nội thất, chi phí, điều kiện thuê, "
-              "nội quy hay lịch xem, bạn cứ nói, mình thêm vào bảng.")
+TABLE_HINT = "Bấm tên hoặc ảnh để xem chi tiết tin."
 logger = structlog.get_logger(__name__)
 
 
@@ -199,6 +199,12 @@ class ListingAsk:
 
     async def _listing_flow(self, question: str, history: list[dict[str, Any]], request_id: str,
                             state: dict[str, Any] | None) -> AskResult | None:
+        if state and rs.RESET.search(question) and not LISTING_SIGNAL.search(question):
+            return AskResult(answer="Đã xóa các điều kiện tìm kiếm cũ. Bạn muốn tìm ở khu vực hoặc đường nào?",
+                             status="ANSWERED", citations=[], request_id=request_id,
+                             listing_context=self.context([], rs.empty_state()))
+        if rs.new_search(question, state):
+            state, history = None, []
         scope = current_scope(history)
         selection = scoped_selection(question, history)
         from homespace_ai.application.listing_page_navigation import intent, answer as navigate
@@ -212,7 +218,7 @@ class ListingAsk:
             # This answers our own purpose question. Keep the shortlist and factual
             # filters; a persona does not imply children, bedrooms, amenities or keywords.
             return await self._continue_advice(question, history, request_id, scope, state)
-        if scope and guidance.self_context_statement(question) and hasattr(self.generative_client, "generate_renter_context"):
+        if scope and (guidance.self_context_statement(question) or guidance.occupation_reply(question, history)) and hasattr(self.generative_client, "generate_renter_context"):
             from homespace_ai.application.renter_context_intake import read_context
             try:
                 update, criteria_changed = await read_context(self.generative_client, question, (state or {}).get("renterProfile") or {})
@@ -222,7 +228,7 @@ class ListingAsk:
                     status="NEEDS_CLARIFICATION", citations=[], request_id=request_id,
                     listing_context=self.context(scope, state))
             contextual = contextual or criteria_changed
-            if update.get("renterProfile"):
+            if update.get("renterProfile") or update.get("needs") or update.get("futurePlans") or update.get("removeFields"):
                 state = rs.merge(state, update, question)
                 if not contextual and not MORE_PAGE.search(question) and requested_count(question) is None and not rs.RESET.search(question):
                     if NEARBY_INTENT.search(question) and getattr(self.settings, "nearby_query_enabled", False):
@@ -453,6 +459,7 @@ class ListingAsk:
                 # An inventory question asks for places, not an unsolicited room verdict.
                 return answer
         main = None
+        advice = None
         try:
             async with asyncio.timeout(value_advice_timeout_seconds()):
                 if self.catalog is None:
@@ -466,6 +473,10 @@ class ListingAsk:
             if main:
                 if not priorities:
                     answer.answer += "\n\n" + value_advice.render_main(main, listings, answer.listing_context["listingIds"])
+                selected = next(item for item in listings if item["id"] == main["listingId"])
+                preference_note = value_advice.rent_preference_note(selected, criteria)
+                if preference_note:
+                    answer.answer += "\n\n" + preference_note
                 answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
                     "fields": [reason["field"] for reason in main["reasons"]], "focus": recommendation_focus}
             if priorities:
@@ -476,6 +487,9 @@ class ListingAsk:
             self._log_failure(request_id, "main_recommendation", error)
         if nearby_only and not main:
             answer.answer += "\n\nMình chưa có đủ khác biệt về tiện ích xung quanh để ưu tiên một phòng hơn các phòng còn lại."
+        context_note, context_question = consultation.parts(advice, criteria)
+        if context_note:
+            answer.answer += "\n\n" + context_note
         if nearby_only:
             profile = criteria.get("renterProfile") or {}
             followup = ("Bạn muốn ưu tiên gần đúng trường nào?" if profile.get("persona") == "STUDENT" and not profile.get("studyPlace") and not criteria.get("target") else
@@ -487,6 +501,8 @@ class ListingAsk:
             followup = None
         else:
             followup = guidance.followup_question(criteria)
+        if consultation.source_quotes(criteria):
+            followup = context_question
         if followup:
             answer.answer += "\n\n" + followup
             criteria = deepcopy(criteria)
@@ -503,7 +519,7 @@ class ListingAsk:
         merged = rs.merge(state, {
             "constraints": update["constraints"], "alternatives": update["alternatives"],
             "boundaryAdvice": update.get("boundaryAdvice"),
-            "needs": update.get("needs") or [], "valuePriorities": update.get("valuePriorities") or [],
+            "needs": update.get("needs") or [], "futurePlans": update.get("futurePlans") or [], "valuePriorities": update.get("valuePriorities") or [],
             "renterProfile": update.get("renterProfile") or {}, "intakeOpen": update.get("intakeOpen") or [],
             "removeFields": update["removeFields"], "nationwide": update["nationwide"],
             "nearby": [{**n, "radiusMeters": n["radiusMeters"] or radius_default} for n in update["nearby"]],
@@ -621,7 +637,7 @@ class ListingAsk:
             limit = min(limit, update["limit"])
         within = bool(update.get("withinDisplayed") and scope)
         if not within and getattr(self, "_require_search_basics", True):
-            missing = guidance.missing_basics(criteria)
+            missing = guidance.required_before_search(criteria)
             if missing:
                 pending = deepcopy(criteria)
                 pending["pending"] = {**self._pending("INTAKE", ""), "fields": missing[:2]}
@@ -654,16 +670,79 @@ class ListingAsk:
                     payload_bytes=len(json.dumps(payload, ensure_ascii=False).encode()), latency_ms=round((time.perf_counter() - started) * 1000))
         ids = result["listingIds"]
         if not ids:
-            return self._no_results(request_id, persist, criteria, result, more=bool(exclude), scope=scope)
+            if not more and criteria.get("target") and scope:
+                from homespace_ai.application.nearby_search_fallback import alternatives
+                fallback = await alternatives(self, request_id, criteria, persist, scope)
+                if fallback:
+                    return fallback
+            empty = self._no_results(request_id, persist, criteria, result, more=bool(exclude), scope=scope)
+            if not more and hasattr(self.tools, "extra_listings"):
+                ref_block = await self._empty_reference_links(criteria, payload)
+                if ref_block:
+                    empty.answer += "\n\n" + ref_block
+            return empty
         full, gone = await self._details(ids, request_id)
         allowed = rs.categories(criteria)
         if allowed:
             full = [item for item in full if item.get("category") in allowed]
+        from homespace_ai.application.listing_street import excluded_street_mentions
+        excluded_streets = [fold_text(name) for name in excluded_street_mentions(question)]
+        if excluded_streets:
+            def _on_excluded_street(item: dict[str, Any]) -> bool:
+                addr = item.get("address") or {}
+                haystack = fold_text(" ".join(str(x or "") for x in (addr.get("street"), addr.get("display"), item.get("title"))))
+                return any(st in haystack for st in excluded_streets)
+            full = [item for item in full if not _on_excluded_street(item)]
+        other_area: list[dict[str, Any]] = []
+        approx_target = self._approx_rent_target(criteria)
+        if approx_target is not None:
+            if not criteria.get("sort"):
+                full.sort(key=lambda item: abs((self._listing_rent(item) or approx_target) - approx_target))
+            if len(full) > 1:
+                max_near = approx_target * Decimal("1.3")
+                near = [item for item in full if (rent := self._listing_rent(item)) is None or rent <= max_near]
+                far = [item for item in full if item not in near]
+                if near and far:
+                    full = near
+                    other_area = far[:4]
         listings = [compact_search_listing(item) for item in full]
         if not listings:
             return self._no_results(request_id, persist, criteria, {**result, "total": 0}, changed=len(gone))
         shown_ids = [item["id"] for item in listings]
         persist = rs.record_shown(persist, shown_ids, more=more)
+        effective_total = max(len(listings), result["total"] - len(other_area)) if other_area else result["total"]
+        extra_matches: list[dict[str, Any]] = []
+        remaining_count = effective_total - (len(persist["shown"]["ids"]) if more else len(listings))
+        if not more and not within and hasattr(self.tools, "extra_listings"):
+            if remaining_count > 0:
+                try:
+                    excluded_extra = list(dict.fromkeys(shown_ids + [item["id"] for item in other_area]))
+                    extra_payload = rs.core_request(criteria, limit=min(remaining_count, 4), exclude_ids=excluded_extra, evidence=False)
+                    extra_full = await self.tools.extra_listings(extra_payload, limit=min(remaining_count, 4))
+                    if allowed:
+                        extra_full = [item for item in extra_full if item.get("category") in allowed]
+                    if approx_target is not None:
+                        max_near = approx_target * Decimal("1.3")
+                        for item in extra_full:
+                            rent = self._listing_rent(item)
+                            if rent is not None and rent > max_near:
+                                if len(other_area) < 4:
+                                    other_area.append(item)
+                            else:
+                                extra_matches.append(item)
+                    else:
+                        extra_matches = extra_full[:4]
+                except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                    extra_matches = []
+            elif not other_area and criteria.get("location") and (
+                    any(c.get("strength") == "hard" for c in criteria.get("constraints") or [])
+                    or criteria.get("target") or criteria.get("nearby") or criteria.get("alternatives")):
+                try:
+                    area_state = rs.empty_state() | {"location": criteria["location"]}
+                    area_payload = rs.core_request(area_state, limit=4, exclude_ids=shown_ids, evidence=False)
+                    other_area = (await self.tools.extra_listings(area_payload, limit=4))[:4]
+                except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                    other_area = []
         checks = {item["listingId"]: item for item in result["evidence"]}
         for item in listings:
             proof = checks.get(item["id"])
@@ -673,17 +752,21 @@ class ListingAsk:
                 if proof.get("targetDistanceMeters") is not None:
                     item["targetDistanceMeters"] = proof["targetDistanceMeters"]
         evidence: dict[str, Any] = {
-            "total": result["total"], "unknownTotal": result["unknownTotal"], "readAt": result.get("readAt"),
+            "total": effective_total, "unknownTotal": result["unknownTotal"], "readAt": result.get("readAt"),
             "requestedCriteria": criteria_lines(criteria, self.catalog),
             "preferences": [describe(c, self.catalog) for c in criteria["constraints"] if c["strength"] == "preference"],
             "unsupportedNeeds": [next((u.get("reason") for u in (self.catalog.unsupported if self.catalog else []) if u["code"] == x["code"]), x["code"])
                                  for x in criteria.get("unsupported") or []],
             "contextMissing": result["contextMissing"], "listings": listings,
+            "extraMatches": extra_matches, "otherAreaListings": other_area,
             "target": {"name": criteria["target"]["name"], "distanceType": "STRAIGHT_LINE"} if criteria.get("target") else None,
             "requestedCount": requested_count(question), "resultLimit": limit, "unavailableListings": len(gone),
             "withinDisplayed": within, "moreResults": more, "keyword": criteria.get("keyword"),
             "shownSoFar": len(persist["shown"]["ids"]) if more else len(listings),
         }
+        from homespace_ai.application.search_summary import lines as summary_lines
+        evidence["criteriaSummary"] = summary_lines(criteria, self.catalog)
+        evidence["hasFuturePlans"] = bool(criteria.get("futurePlans"))
         distances = {item["id"]: item["targetDistanceMeters"] for item in listings if item.get("targetDistanceMeters") is not None}
         answer = await self._present(question, history, request_id, "search_listings", evidence, scope, persist, ids=shown_ids,
                                      table_source=full, distances=distances)
@@ -698,6 +781,7 @@ class ListingAsk:
         boundary_check = {"status": "SKIPPED", "reason": "PAGINATION" if more else "DISPLAYED_SCOPE" if within
                           else "SAME_AREA" if not allow_boundary else "INELIGIBLE" if not eligible_boundary
                           else "HISTORY_LIMIT" if len(seen_boundary) >= 40 else "GENERATOR_UNAVAILABLE"}
+        advice = None
         if answer.status == "ANSWERED" and displayed and hasattr(self.generative_client, "generate_value_advice"):
             try:
                 async with asyncio.timeout(value_advice_timeout_seconds()):
@@ -706,10 +790,12 @@ class ListingAsk:
                         boundary_check = {"status": "CHECKING", "reason": "CANDIDATE_LOOKUP", "candidateCount": 0}
                         try:
                             boundary = await self.tools.value_opportunity(payload, displayed_ids, seen_boundary)
+                            if hasattr(self.tools, "expand_boundary_candidates"):
+                                boundary = await self.tools.expand_boundary_candidates(payload, boundary, displayed_ids, seen_boundary)
                             boundary_check["candidateCount"] = len(boundary["candidateIds"])
+                            ceiling = value_advice.number(boundary.get("budgetCeiling") or 0)
                             maximum = value_advice.number(boundary.get("maxExtraMonthly") or 0)
-                            comparable = (value_advice.number(boundary.get("budgetCeiling") or 0) > 0
-                                          and 0 < maximum <= 500000)
+                            comparable = (ceiling > 0 and 0 < maximum <= value_advice.max_extra_monthly(ceiling))
                             if comparable:
                                 boundary_check["maxExtraMonthly"] = int(maximum)
                             if not comparable:
@@ -742,8 +828,14 @@ class ListingAsk:
                         boundary_check.update(status="UNAVAILABLE", reason="CANDIDATE_NO_LONGER_PUBLIC")
                 if main:
                     answer.answer += "\n\n" + value_advice.render_main(main, displayed)
+                    selected = next(item for item in displayed if item["id"] == main["listingId"])
+                    preference_note = value_advice.rent_preference_note(selected, criteria)
+                    if preference_note:
+                        answer.answer += "\n\n" + preference_note
                     answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
                         "fields": [reason["field"] for reason in main["reasons"]]}
+                elif advice and value_advice.preferred_monthly_rent(criteria) is not None:
+                    answer.answer += "\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; bảng trên vẫn cho thấy giá từng tin để bạn cân nhắc."
                 if suggestion:
                     answer.answer += "\n\n" + value_advice.render(suggestion, displayed, boundary)
                     persist = rs.record_boundary(persist, suggestion["listingId"])
@@ -755,9 +847,14 @@ class ListingAsk:
                 if boundary_check["status"] in {"CHECKING", "SUGGESTED"}:
                     boundary_check.update(status="UNAVAILABLE", reason="COMPARISON_FAILED")
             feedback = value_advice.render_no_boundary(boundary_check)
-            if feedback:
+            if feedback and not consultation.source_quotes(persist):
                 answer.answer += "\n\n" + feedback
             followup = guidance.followup_question(persist)
+            context_note, context_question = consultation.parts(advice, persist)
+            if context_note and not more:
+                answer.answer += "\n\n" + context_note
+            if consultation.source_quotes(persist):
+                followup = context_question if not more else None
             if followup:
                 answer.answer += "\n\n" + followup
                 persist["guidanceAsked"] = list(dict.fromkeys((persist.get("guidanceAsked") or []) + [followup]))[-6:]
@@ -827,7 +924,7 @@ class ListingAsk:
 
         def table_for(selected: list[str]) -> str:
             rows = [full[value] for value in selected if value in full] or [full[value] for value in ids if value in full]
-            return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types) if show_table else ""
+            return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types, context_question=question) if show_table else ""
 
         # Every search page (first hit, "xem thêm", refinements) uses the same table. Advice is the only prose path.
         if tool == "search_listings" and not recommend and (
@@ -884,7 +981,8 @@ class ListingAsk:
 
     def _ask(self, request_id: str, scope: list[str], state: dict[str, Any], text: str,
              data_sources: list[str] | None = None) -> AskResult:
-        noted = criteria_lines(state, self.catalog)
+        from homespace_ai.application.search_summary import lines as summary_lines
+        noted = summary_lines(state, self.catalog)
         if noted and state.get("pending", {}) and state["pending"]["type"] in {"LOCATION", "TARGET", "DATE"}:
             text += "\nMình đã ghi nhận: " + "; ".join(noted) + "."
         logger.info("listing_plan_outcome", request_id=request_id, outcome="CLARIFY", pending=(state.get("pending") or {}).get("type"))
@@ -912,7 +1010,7 @@ class ListingAsk:
                 result.status = "NEEDS_CLARIFICATION"
                 return result
             if getattr(self, "_require_search_basics", True):
-                needed = guidance.missing_basics(kept)
+                needed = guidance.required_before_search(kept)
                 if needed:
                     text = guidance.intake_question(needed, kept)
                     kept["pending"] = {**self._pending("INTAKE", text), "fields": needed[:2]}
@@ -946,7 +1044,8 @@ class ListingAsk:
 
     def _no_results(self, request_id: str, persist: dict[str, Any], criteria: dict[str, Any], result: dict[str, Any],
                     *, more: bool = False, changed: int = 0, scope: list[str] | None = None) -> AskResult:
-        lines = criteria_lines(criteria, self.catalog)
+        from homespace_ai.application.search_summary import lines as summary_lines
+        lines = summary_lines(criteria, self.catalog)
         if more:
             text = "Mình đã hiển thị hết các tin khớp đủ tiêu chí hiện tại; không còn tin khác để xem thêm."
         else:
@@ -964,7 +1063,7 @@ class ListingAsk:
         if criteria.get("unsupported"):
             text += "\nMột số mong muốn (như yên tĩnh, an ninh) chưa có dữ liệu để lọc, mình chỉ ghi nhận chứ không dùng để loại tin."
         if not more:
-            text += "\nMình không tự nới điều kiện. Bạn muốn đổi điều kiện nào (ví dụ tăng ngân sách, bỏ một tiện ích hay mở rộng khu vực)? Các điều kiện còn lại mình giữ nguyên."
+            text += "\n\nMình không tự nới điều kiện. Bạn muốn đổi điều kiện nào (ví dụ tăng ngân sách, bỏ một tiện ích hay mở rộng khu vực)? Các điều kiện còn lại mình giữ nguyên."
         state = deepcopy(persist)
         if more:
             state["pending"] = None
@@ -1030,6 +1129,88 @@ class ListingAsk:
             return f'Bạn yêu cầu {requested} tin nhưng hiện chỉ có {total} tin khớp các tiêu chí.'
         return ''
 
+    async def _empty_reference_links(self, criteria: dict[str, Any], payload: dict[str, Any]) -> str:
+        """On NO_RESULTS, suggest up to 4 reference links (slightly above budget, nearby wards, or same area)."""
+        blocks: list[str] = []
+        seen_ids: set[str] = set()
+        if criteria.get("boundaryAdvice") != "DENY":
+            budget_c = next(
+                (c for c in criteria.get("constraints") or []
+                 if c.get("strength") == "hard" and c.get("op") in {"lt", "lte"}
+                 and c.get("field") in {"rent.monthly_amount", "price_amount"}),
+                None,
+            )
+            if budget_c:
+                ceiling = value_advice.number(budget_c.get("value") or 0)
+                extra = value_advice.max_extra_monthly(ceiling)
+                leaves = (payload.get("where") or {}).get("all")
+                if ceiling > 0 and extra > 0 and isinstance(leaves, list):
+                    new_leaves = [deepcopy(l) for l in leaves
+                                  if not (isinstance(l, dict) and l.get("field") == budget_c["field"]
+                                          and l.get("op") in {"lt", "lte"})]
+                    new_leaves.append({"field": budget_c["field"], "op": "gte" if budget_c["op"] == "lt" else "gt",
+                                       "value": str(int(ceiling))})
+                    new_leaves.append({"field": budget_c["field"], "op": "lte", "value": str(int(ceiling + extra))})
+                    near_payload = {**deepcopy(payload), "where": {"all": new_leaves}, "limit": 4, "evidence": False}
+                    try:
+                        near_items = await self.tools.extra_listings(near_payload, limit=4)
+                        if near_items:
+                            seen_ids.update(item["id"] for item in near_items)
+                            header = "**Nếu bạn có thể cân nhắc nhỉnh ngân sách thêm một chút, các lựa chọn sau vẫn đáp ứng đầy đủ những yêu cầu còn lại:**"
+                            blocks.append("\n".join([header] + [listing_link_line(item) for item in near_items[:4]]))
+                    except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                        pass
+        location = criteria.get("location") or {}
+        if not blocks and location.get("wardId") and location.get("cityId"):
+            try:
+                city_criteria = deepcopy(criteria)
+                city_criteria["location"] = {"cityId": location["cityId"], "city": location.get("city", "")}
+                city_payload = rs.core_request(city_criteria, limit=4, evidence=False)
+                nearby_ward_items = [item for item in await self.tools.extra_listings(city_payload, limit=4)
+                                     if item["id"] not in seen_ids]
+                if nearby_ward_items:
+                    header = "**Tại khu vực bạn chọn hiện chưa có tin khớp, bạn có thể tham khảo các tin đáp ứng đúng tiêu chí ở khu vực lân cận cùng thành phố:**"
+                    blocks.append("\n".join([header] + [listing_link_line(item) for item in nearby_ward_items[:4]]))
+            except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                pass
+        if not blocks and location:
+            try:
+                area_state = rs.empty_state() | {"location": location}
+                area_payload = rs.core_request(area_state, limit=4, evidence=False)
+                area_items = await self.tools.extra_listings(area_payload, limit=4)
+                if not area_items and location.get("wardId") and location.get("cityId"):
+                    city_only = rs.empty_state() | {"location": {"cityId": location["cityId"], "city": location.get("city", "")}}
+                    area_items = await self.tools.extra_listings(rs.core_request(city_only, limit=4, evidence=False), limit=4)
+                if area_items:
+                    header = "**Một số tin khác cùng khu vực bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"
+                    blocks.append("\n".join([header] + [listing_link_line(item) for item in area_items[:4]]))
+            except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                pass
+        return "\n\n".join(blocks)
+
+    @staticmethod
+    def _approx_rent_target(criteria: dict[str, Any]) -> Decimal | None:
+        for c in criteria.get("constraints") or []:
+            if c.get("op") == "approx" and c.get("field") in {"rent.monthly_amount", "price_amount", "cost.fixed_monthly_total"}:
+                try:
+                    value = Decimal(str(c["value"]))
+                    if value > 0:
+                        return value
+                except (InvalidOperation, ValueError, TypeError):
+                    return None
+        return None
+
+    @staticmethod
+    def _listing_rent(item: dict[str, Any]) -> Decimal | None:
+        amount = (item.get("pricing") or {}).get("amount")
+        if amount is None or isinstance(amount, bool):
+            return None
+        try:
+            value = Decimal(str(amount))
+            return value if value > 0 else None
+        except (InvalidOperation, ValueError, TypeError):
+            return None
+
     @staticmethod
     def _browse_answer(question: str, evidence: dict[str, Any], table: str = "") -> str:
         listings = evidence["listings"]
@@ -1049,8 +1230,9 @@ class ListingAsk:
             lines = [f"**{len(listings)} {category_name}** tiếp theo:"]
         else:
             shown = f", dưới đây là {len(listings)} tin" if total > len(listings) else ""
-            lines = [f"Mình tìm thấy **{total} {category_name}** khớp đủ tiêu chí{where}{shown}."]
-            criteria = evidence.get("requestedCriteria") or []
+            match_label = "đáp ứng tiêu chí tìm kiếm hiện tại" if evidence.get("hasFuturePlans") else "khớp đủ tiêu chí"
+            lines = [f"Mình tìm thấy **{total} {category_name}** {match_label}{where}{shown}."]
+            criteria = evidence.get("criteriaSummary", evidence.get("requestedCriteria")) or []
             if criteria:
                 lines.append("**Tiêu chí đang áp dụng:** " + " · ".join(criteria))
         notice = ListingAsk._count_notice(evidence)
@@ -1062,9 +1244,20 @@ class ListingAsk:
             lines.append(f"{evidence['unavailableListings']} tin vừa đổi trạng thái nên không hiển thị.")
         if table:
             lines.append(table)
+        extra_matches = evidence.get("extraMatches") or []
+        other_area = evidence.get("otherAreaListings") or []
         remaining = total - (evidence.get("shownSoFar") or len(listings))
-        if remaining > 0:
+        if extra_matches:
+            block = ["**Các tin khác trong danh sách:**"] + [listing_link_line(item) for item in extra_matches[:4]]
+            lines.append("\n".join(block))
+            unshown = remaining - len(extra_matches[:4])
+            if unshown > 0:
+                lines.append(f"Còn **{unshown} tin** khác. Nói “xem thêm” để xem tiếp.")
+        elif remaining > 0 and not other_area:
             lines.append(f"Còn **{remaining} tin**. Nói “xem thêm” để xem tiếp.")
+        if other_area:
+            block = ["**Các tin khác cùng khu vực (chưa đáp ứng đủ tiêu chí):**"] + [listing_link_line(item) for item in other_area[:4]]
+            lines.append("\n".join(block))
         if not more:
             lines.append(TABLE_HINT)
         return "\n\n".join(lines)

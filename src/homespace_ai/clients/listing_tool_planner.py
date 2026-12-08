@@ -83,6 +83,8 @@ def search_parameters(catalog: SearchCatalog, cap: int) -> dict[str, Any]:
             "description": "Only when this message changes willingness to see optional above-budget suggestions. Null keeps the stored policy."}),
         "needs": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 220},
                   "description": "Exact short quotes of qualitative tenant needs from THIS message, e.g. prefers spacious, already owns furniture. Never invent numeric thresholds."},
+        "futurePlans": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 220},
+                        "description": "Exact quotes of the renter's stated future household or living plans. Advice context only; never a current hard filter."},
         "renterProfile": {"type": "object", "additionalProperties": False,
                           "properties": {"persona": {"type": ["string", "null"], "enum": ["STUDENT", "WORKING", "FAMILY", "REMOTE", "OTHER", None]},
                                          "quote": {"type": ["string", "null"], "maxLength": 220},
@@ -130,17 +132,23 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         f"TODAY={today.isoformat()} (request time, configured offset). Dates are YYYY-MM-DD.",
         "CURRENT_STATE holds the customer's confirmed criteria. Output only what this message adds or changes; "
         "anything you omit is KEPT. To drop a criterion put its field code (or location/target/keyword/nearby/context.<name>) in removeFields. "
-        "'không cần thang máy' = removeFields amenity.ELEVATOR, never elevator=false. Reset only when the customer explicitly restarts.",
+        "'không cần thang máy' = removeFields amenity.ELEVATOR, never elevator=false. A complete new search with a new area starts "
+        "from that message's criteria; a short change such as 'đổi sang đường Nguyễn Oanh' keeps compatible budget, occupants and amenities "
+        "but removes the previous street, city/ward, target and area keyword. Never intersect two different streets.",
         "A short reply answers PENDING: fill exactly that slot (e.g. a ward name answers LOCATION) and keep all other criteria.",
         "Explicit conditions are hard. 'ưu tiên', 'nếu được', 'có thì tốt' are preference. 'khoảng/tầm X' is op=approx strength=preference, never a range.",
         "Qualitative needs such as 'ưu tiên phòng rộng', 'đã có giường tủ', 'nội thất không quan trọng' go to needs as exact customer quotes. "
         "Never invent area >=30 or force furnished/unfurnished to represent those phrases. needs persists on pagination. If the customer "
         "reverses an old qualitative need, removeFields=['needs'] and add only the remaining/current needs; do not let stale quotes override new hard criteria.",
+        "Extract ALL explicit future circumstances as exact quotes into futurePlans, whatever the people, occupation or scenario; "
+        "never limit this slot to babies or a fixed list. Preserve who/what changes and when. "
+        "Keep current occupants separate from future household plans; do not infer the number/age/health of relatives. "
+        "Use removeFields=['futurePlans'] only when the customer explicitly cancels that plan. A plan is advice context, not a hard constraint.",
         "Also encode explicit qualitative value priorities in valuePriorities with a real catalog field, HIGHER/LOWER/IGNORE and exact quote. "
         "For 'ưu tiên phòng rộng, nội thất không quan trọng': area_m2 HIGHER and room.furnishing_status IGNORE. These only guide optional value advice, "
         "never add numeric area constraints or require UNFURNISHED. Omitted priorities persist; reverse an old one by updating its direction or removing valuePriorities.",
         "Keep the original budget unchanged for search_listings, including pagination. The application may separately fetch a bounded "
-        "boundary pool between that budget ceiling and ceiling+VND500000, then judge it against ALL displayed rooms and the tenant's needs. "
+        "boundary pool above that budget ceiling (tiered by budget range), then judge it against ALL displayed rooms and the tenant's needs. "
         "This optional pool is outside the main budget and never counts as main matches or changes CURRENT_STATE. Only genuinely worthwhile "
         "contextual advantages justify one text suggestion; a perk already available in a cheaper displayed room is not enough. "
         "boundaryAdvice=null keeps the previous policy; DENY for 'không thể tăng', 'không được vượt', budget at absolute limit, no suggestions, "
@@ -151,6 +159,8 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "Budget: 'dưới X' lt, 'tối đa/không quá X' lte, 'trên X' gt, 'ít nhất/từ X trở lên' gte. Money in VND digits (3tr/3 củ = 3000000). "
         "Monthly rent uses rent.monthly_amount (per-person prices need context.occupants). 'Tổng chi phí mỗi tháng' uses cost.fixed_monthly_total "
         "with context occupants/motorbikes/cars; electricity/water usage only if the customer gave kWh/m³ (cost.estimated_monthly_total).",
+        "A plain rental amount in 'cần tìm nhà 6 triệu' or a short budget refinement like '5 triệu thì sao' is a hard rent.monthly_amount lte budget (not approx). "
+        "Never lose it because the message also describes a life plan or personal context. Salary/income is not rent.",
         "N people: context.occupants=N and occupancy.max_occupants gte N. Vehicles go to context. Bedrooms/people are never the result count.",
         "Category only when named: phòng trọ/nhà trọ=ROOM, căn hộ/chung cư/studio=APARTMENT, nhà nguyên căn=HOUSE. 'phòng/chỗ ở' or a persona adds no category. "
         "Several types: category in [...]; type-specific conditions go to alternatives, each with its own category.",
@@ -165,9 +175,11 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
         "Only separately stated administrative names go in location. For 'Tìm phòng trọ đường Phan Văn Trị cho 3 người giá dưới 4 triệu', "
         "call search_listings with street contains Phan Văn Trị, category ROOM, occupancy.max_occupants gte 3, "
         "rent.monthly_amount lt 4000000 and context.occupants 3; leave location empty if no city/ward was stated. "
-        "The application will ask only for the missing city, retaining the street. A short city reply or budget/count change "
+        "The application will search that street immediately even without a city, retaining the street. A short city reply or budget/count change "
         "must keep the street in CURRENT_STATE. Never pass a street as place.query or replace it with a broad keyword. "
-        "For rental searches, collect ALL known criteria with search_listings even if location/budget/category/occupants are missing; the application will ask up to two missing basics before calling Core search. Never invent a 'toàn quốc' search. "
+        "For rental searches, collect ALL known criteria with search_listings even if location/budget/category/occupants are missing. "
+        "The application searches immediately when it has a location; it asks for location only when no search area can be determined. "
+        "Ask about optional needs after displaying matches, never before searching. Never invent a 'toàn quốc' search. "
         "Never invent category, budget or occupant count. A short reply answers the pending intake slot. Persona does not imply numeric requirements. "
         "Keep explicitly named school/workplace in renterProfile as exact customer text, not automatically a distance filter. Profile alone never implies cheap rent, children or a school. "
         "After a displayed shortlist, a renter-context/advice message (including 'tôi là sinh viên thì nên chọn phòng nào?', a night-shift nurse, retired renter, self-employed seller or a mixed study/work schedule) MUST use search_listings to COLLECT renterProfile and any explicitly changed needs/criteria, with withinDisplayed=true. Leave unchanged criteria empty/null, not copies of CURRENT_STATE; omit new numeric filters the customer did not give. The app detects an unchanged query and consults that SAME shortlist with cached Nearby, instead of searching globally. Do NOT use get_listing_details/get_listing_nearby_places alone for new personal context because those tools cannot update the profile. Plain fact/POI questions without new context still use the ordinary read tools. "
@@ -220,6 +232,7 @@ def state_summary(state: dict[str, Any] | None, catalog: SearchCatalog | None = 
             "nearby": state.get("nearby"), "context": state.get("context"), "sort": state.get("sort"),
             "boundaryAdvice": state.get("boundaryAdvice", "AUTO"),
             "needs": state.get("needs") or [],
+            "futurePlans": state.get("futurePlans") or [],
             "valuePriorities": state.get("valuePriorities") or [],
             "renterProfile": state.get("renterProfile") or {},
             "unsupported": [u["code"] for u in state.get("unsupported") or []],

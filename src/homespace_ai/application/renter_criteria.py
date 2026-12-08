@@ -11,12 +11,13 @@ from functools import lru_cache
 from typing import Any
 
 from homespace_ai.application.listing_catalog import CatalogError, SearchCatalog, money
-from homespace_ai.application.listing_location import catalog as admin_catalog, key as admin_key, short as admin_short
+from homespace_ai.application.listing_location import (catalog as admin_catalog, explicit_names, legacy_thu_duc_area,
+                                                       key as admin_key, short as admin_short)
 from homespace_ai.application.renter_dates import resolve as resolve_dates
 from homespace_ai.application.renter_search_state import CONTEXT_KEYS, categories as state_categories
 from homespace_ai.application.vietnamese_text import fold_text
 from homespace_ai.application.renter_guidance import profile_update, explicit_open_slots
-from homespace_ai.application.listing_street import street_mentions, administrative_text
+from homespace_ai.application.listing_street import excluded_street_mentions, street_mentions, administrative_text
 
 # Nationwide browse was removed from web/Core; chat search always needs a place.
 HYPOTHETICAL = re.compile(r"\b(?:neu|gia su|gia nhu)\b.{0,40}\b(?:thi sao|thi the nao|thi co|the nao)\b")
@@ -75,6 +76,22 @@ def grounded_needs(question: str, proposed: Any = None) -> list[str]:
                      r"mang theo|nhieu do|khong gian rong)\b", fold_text(clause)):
             notes.append(clause.strip()[:220])
     return list(dict.fromkeys(notes))[-6:]
+
+
+def grounded_future_plans(question: str, proposed: Any = None) -> list[str]:
+    text = fold_text(question)
+    plans = []
+    # Preserve any explicit future circumstance; this is not a catalog of family cases.
+    for clause in re.split(r"[,.;\n]", question):
+        folded = fold_text(clause)
+        match = re.search(r"\b(?:tuong lai|sau nay|ve sau|du dinh|co ke hoach|sap|se|(?:thang|nam|tuan|ngay)(?:\s+[a-z]+){0,2}\s+(?:sau|toi|nua))\b", folded)
+        if match and not re.search(r"\b(?:khong|chua|neu|gia su)\b", folded[:match.start()]):
+            end = re.search(r"\b(?:(?:can|muon)\s+)?(?:tim|kiem|thue)\b|\b(?:ngan sach|gia thue)\b",folded[match.end():])
+            quote = clause[match.start():match.end()+end.start() if end else len(clause)].strip()
+            if len(quote.split()) > 2:
+                plans.append(quote)
+    return list(dict.fromkeys(plan.strip()[:220] for plan in plans
+                             if isinstance(plan, str) and plan.strip() and fold_text(plan.strip()) in text))[-4:]
 
 
 def _amount(number: str, unit: str | None) -> Decimal | None:
@@ -167,6 +184,8 @@ def budget_bounds(question: str, occupants_count: int | None = None) -> list[tup
 def occupants(question: str, current: int | None = None) -> int | None:
     """Stated head count; 'thêm 1 người' adds to the current count unless a total ('thành 3 người') is given."""
     text = fold_text(question)
+    for plan in grounded_future_plans(question):
+        text = text.replace(fold_text(plan), ' ')
     numbers = r"(\d{1,2}|" + "|".join(NUM_WORDS) + r")"
     total = re.search(r"\b(?:thanh|tong cong|tong|la)\s+" + numbers + r"\s*nguoi\b", text)
     added = re.search(r"\bthem\s+" + numbers + r"\s*nguoi\b", text)
@@ -179,6 +198,8 @@ def occupants(question: str, current: int | None = None) -> int | None:
         match = re.search(r"\b(?:o|cho|nhom|gom|cung|danh cho|phong)\s+" + numbers + r"\s*(?:nguoi|minh|ban|dua)\b", text)
     if not match:
         match = re.search(r"\b(\d{1,2}|" + "|".join(NUM_WORDS) + r")\s*(?:nguoi o|nguoi\b)", text)
+    if not match:
+        match = re.search(r"\b(2|hai)\s+vo chong\b", text)
     if not match:
         return None
     value = match[1]
@@ -239,6 +260,14 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
                     for group in args.get("alternatives") or [] if isinstance(group, dict)]
     alternatives = [g for g in alternatives if g]
     remove = [str(v) for v in args.get("removeFields") or [] if isinstance(v, str)]
+    if "futurePlans" in remove and not re.search(
+            r"\b(?:khong con|huy|bo)\b.{0,50}\b(?:du dinh|ke hoach|co con|em be|tuong lai)\b", text):
+        remove = [field for field in remove if field != "futurePlans"]
+    drop_street = bool(re.search(r"\b(?:khong can|khong loc theo|bo|xoa|loai bo|dung loc theo)\s+"
+                                 r"(?:(?:yeu cau|tieu chi|dieu kien)\s+)?(?:duong|ten duong)\b", text))
+    if drop_street:
+        remove.append("street")
+        constraints = [c for c in constraints if c["field"] != "street"]
 
     # Category: what the customer named, not a persona guess ("sinh viên" is not ROOM).
     named = mentioned_categories(question)
@@ -269,6 +298,9 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         for c in group:
             if c["field"].endswith("max_occupants") and c["op"] == "eq" and not capacity_cap:
                 c["op"] = "gte"
+            if (count is not None and not capacity_cap and c['field'].endswith('max_occupants')
+                    and c['op']=='gte'):
+                c['value'] = str(count)
     if count is not None and not any(c["field"].endswith("max_occupants") for c in constraints + [x for g in alternatives for x in g]):
         constraints.append({"field": "occupancy.max_occupants", "op": "gte", "value": str(count), "strength": "hard"})
     planned_categories = {str(c["value"]).upper() for c in constraints if c["field"] == "category" and c["op"] == "eq"} or None
@@ -282,6 +314,20 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
 
     # Budget: monthly rent of the customer's group, with boundaries exactly as said.
     bounds = budget_bounds(question, context.get("occupants") or ((state or {}).get("context") or {}).get("occupants"))
+    if not bounds:
+        # An explicit rental amount must survive a planner omission, also on later turns.
+        named_wards, named_cities = explicit_names(question)
+        rental_request = re.search(r"\b(?:tim|thue|ngan sach|tien thue|gia thue)\b", text)
+        followup_budget = bool(state and len(text.split()) <= 10 and not re.search(r"\b(?:khoang|tam|chung|xap xi)\b", text))
+        if (named_wards or named_cities or legacy_thu_duc_area(question) or rental_request or followup_budget) and not re.search(r"\b(?:luong|thu nhap)\b", text):
+            amounts = list(re.finditer(_MONEY_TEXT, text))
+            if len(amounts) == 1 and not _fee_amount(text, amounts[0].start()):
+                amount = _money_text(*amounts[0].groups())
+                if PER_PERSON.search(text):
+                    current_count = context.get('occupants') or ((state or {}).get('context') or {}).get('occupants')
+                    amount = amount * current_count if amount is not None and current_count else None
+                if amount is not None:
+                    bounds = [("lte", amount)]
     total = bool(TOTAL_WORDS.search(text))
     budget_field = "cost.fixed_monthly_total" if total and "cost.fixed_monthly_total" in catalog.fields else "rent.monthly_amount"
     for c in constraints:
@@ -300,6 +346,7 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
             if same:
                 for c in same:
                     c["op"] = op
+                    c["strength"] = "hard"
             else:
                 constraints.append({"field": budget_field, "op": op, "value": str(int(amount)), "strength": "hard"})
 
@@ -307,15 +354,23 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
     if DROP_WORDS.search(text):
         kept = []
         for c in constraints:
-            negative = c["op"] == "ne" or str(c["value"]).lower() == "false"
-            if negative and (c["field"].startswith(("amenity.", "furnishing.", "room.has_", "house.has_")) or c["field"] in {"media.IMAGE", "media.VIDEO"}):
+            negative = c["op"] == "ne" or str(c["value"]).lower() in {"false", "not_allowed"}
+            if negative and (c["field"].startswith(("amenity.", "furnishing.", "room.has_", "house.has_", "policy."))
+                             or c["field"] in {"media.IMAGE", "media.VIDEO"}):
                 remove.append(c["field"])
             else:
                 kept.append(c)
         constraints = kept
-    # "Mình không hút thuốc" describes the renter, not a house rule they require.
-    if SELF_DESCRIPTION.search(text) and not RULE_WORDS.search(text):
+    # "Mình không hút thuốc" / "không nuôi thú cưng" describes the renter, not a house rule they require;
+    # if a prior policy filter exists in state, clear it instead of turning it into policy != ALLOWED.
+    no_pets = bool(re.search(r"\b(?:khong|ko|bo|xoa)\s+(?:can\s+)?(?:nuoi\s+)?(?:thu cung|vat nuoi|cho meo|cho|meo)\b", text))
+    no_smoke = bool(re.search(r"\b(?:khong|ko|bo|xoa)\s+(?:can\s+)?hut thuoc\b", text))
+    if (SELF_DESCRIPTION.search(text) or no_pets or no_smoke) and not RULE_WORDS.search(text):
         constraints = [c for c in constraints if not c["field"].startswith("policy.")]
+        if no_pets:
+            remove.append("policy.petPolicy.value")
+        if no_smoke:
+            remove.append("policy.smokingPolicy.value")
 
     # Balcony/parking: do not narrow a generic need to a guessed type or fee.
     if re.search(r"\bban cong\b", text):
@@ -361,12 +416,33 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
     except LocationClarification as error:
         location_clarification = str(error)
         unresolved_location = error.location_query
+    # Thủ Đức is a legacy area name, not a ward in the current catalog. Search its
+    # parent city with a text match instead of guessing a new ward or showing all HCM.
+    thu_duc_area = legacy_thu_duc_area(question)
+    named_wards, named_cities = explicit_names(question)
+    hcm_id = admin_catalog()[2]["ho chi minh"]
+    if thu_duc_area and not named_wards and named_cities <= {hcm_id}:
+        location.pop("ward", None)
+        location["city"] = admin_catalog()[0][hcm_id]
+    else:
+        thu_duc_area = False
+    if (state or {}).get("keyword") == "Thủ Đức" and (named_wards or named_cities - {hcm_id}):
+        remove.append("keyword")
 
     streets = street_mentions(question)
-    on_street = len(streets) == 1 and not re.search(
-        r"\b(?:gan|quanh|sat|canh|doi dien|cach)\s+$", fold_text(question[:streets[0][1]]))
+    excluded_streets = excluded_street_mentions(question)
+    excluded_street_keys = {admin_key(name) for name in excluded_streets}
+    positive_streets = [(name, s, e) for name, s, e in streets if admin_key(name) not in excluded_street_keys]
+    on_street = not drop_street and len(positive_streets) == 1 and not re.search(
+        r"\b(?:gan|quanh|sat|canh|doi dien|cach)\s+$", fold_text(question[:positive_streets[0][1]]))
+    if excluded_street_keys:
+        constraints = [c for c in constraints if not (
+            c["field"] == "street" and admin_key(str(c["value"])) in excluded_street_keys)]
+        if any(c.get("field") == "street" and admin_key(str(c.get("value"))) in excluded_street_keys
+               for c in (state or {}).get("constraints", [])):
+            remove.append("street")
     if on_street:
-        street = streets[0][0]
+        street = positive_streets[0][0]
         # A model may mistake 'Phan Văn Trị' for a ward or forget the street entirely.
         # Use the customer's explicit street phrase and resolve only administrative text outside it.
         from homespace_ai.application.renter_guidance import explicit_location
@@ -384,6 +460,22 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         if any(c.get("field") == "street" and fold_text(str(c.get("value"))) != fold_text(street)
                for c in (state or {}).get("constraints", [])):
             remove.append("street")
+
+    # A model may carry an old street forward, but a newly named road replaces its
+    # old road, city and landmark rather than intersecting incompatible places.
+    if not on_street:
+        constraints = [c for c in constraints if c["field"] != "street"
+                       or admin_key(str(c["value"])) in admin_key(question)]
+    new_street = next((str(c["value"]) for c in constraints if c["field"] == "street"), None)
+    old_streets = [str(c["value"]) for c in (state or {}).get("constraints", []) if c["field"] == "street"]
+    if new_street and old_streets and any(admin_key(name) != admin_key(new_street) for name in old_streets):
+        remove.extend(["street", "location", "target", "keyword"])
+    previous_location = (state or {}).get("location") or {}
+    changed_ward = (named_wards and (previous_location.get("ward")
+                    and admin_key(previous_location["ward"]) not in {admin_key(name) for name in named_wards}
+                    or old_streets and re.search(r"\b(?:doi sang|chuyen sang|thay bang)\b", text)))
+    if previous_location and (named_cities and previous_location.get("cityId") not in named_cities or changed_ward):
+        remove.extend(["street", "target", "keyword"])
 
     # Stored street names vary in prefix and case ("Đường Lê Lợi", "Lê Lợi").
     for c in constraints:
@@ -405,6 +497,9 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
 
     place = args.get("place") if isinstance(args.get("place"), dict) else {}
     place_text = place.get("query") if isinstance(place.get("query"), str) and place["query"].strip() else None
+    if drop_street and streets and place_text and admin_key(place_text) in {
+            admin_key(streets[0][0]), "duong " + admin_key(streets[0][0])}:
+        place_text = None
     if on_street and place_text and _grounded(place_text, fold_text(streets[0][0])) and not NEAR_WORDS.search(text):
         place_text = None  # 'ở đường ...' does not ask for a POI/radius lookup.
     if place_text and admin_short(place_text) in admin_names():
@@ -416,6 +511,16 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         # A landmark the customer never named (e.g. a school sharing the ward's name) is not a criterion.
         place_text = None
     keyword = args.get("keyword") if isinstance(args.get("keyword"), str) and args["keyword"].strip() else None
+    if drop_street and streets:
+        road = admin_key(streets[0][0])
+        if keyword and admin_key(keyword) in {road, "duong " + road}:
+            keyword = None
+        if admin_key(str((state or {}).get("keyword") or "")) in {road, "duong " + road}:
+            remove.append("keyword")
+    if thu_duc_area:
+        keyword = "Thủ Đức"
+        if place_text and admin_key(place_text) == "thu duc":
+            place_text = None
     if on_street:
         street_keys = {admin_key(streets[0][0]), "duong " + admin_key(streets[0][0])}
         if keyword and admin_key(keyword) in street_keys:
@@ -473,6 +578,7 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         "unsupported": unsupported, "moreResults": args.get("moreResults") is True,
         "boundaryAdvice": boundary_policy(question, args.get("boundaryAdvice")),
         "needs": grounded_needs(question, args.get("needs")),
+        "futurePlans": grounded_future_plans(question, args.get("futurePlans")),
         "renterProfile": profile,
         "intakeOpen": explicit_open_slots(question),
         "valuePriorities": [item for item in (args.get("valuePriorities") or [])[:6] if isinstance(item, dict)

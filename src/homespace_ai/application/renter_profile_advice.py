@@ -74,7 +74,7 @@ def selected_nearby_text(observed, identifier, groups, persona):
     return "Quanh lựa chọn này có " + " và ".join(f"**{_place_cell({'name': name})}**" for name in names) + " để bạn cân nhắc thêm về sinh hoạt, đi lại." if names else ""
 
 
-def render_profile_table(listings, scope, assessments, summaries, groups, persona):
+def render_profile_table(listings, scope, assessments, summaries, groups, persona, *, solo=False):
     """A focused assessment, not the original image/basic-field search table."""
     assessed = {row["listingId"]: row for row in assessments}
     nearby = {row["listingId"]: row for row in summaries}
@@ -95,6 +95,11 @@ def render_profile_table(listings, scope, assessments, summaries, groups, person
             "Chưa xác định được lợi thế riêng so với nhóm") for item in part]))
         rows.append(("Điểm cần cân nhắc", [_phrases(assessed.get(item["id"], {}).get("considerations", []),
             "Chưa đủ thông tin để nêu thêm đánh đổi") for item in part]))
+        if solo:
+            rows.append(("Thông tin bảo vệ/camera", [
+                "; ".join(name for code, name in (("SECURITY_24_7", "Bảo vệ 24/7"), ("CAMERA", "Camera"))
+                          if any(a.get("code") == code for a in item.get("amenities") or []))
+                or "Tin chưa cung cấp thông tin về bảo vệ/camera" for item in part]))
         rows.append(("Tiện ích trong tòa nhà", [_building_amenities(item) for item in part]))
         lines += ["| " + label + " | " + " | ".join(_cell(text, limit=550) for text in cells) + " |" for label, cells in rows]
         if any(nearby.get(item["id"], {}).get("target") for item in part):
@@ -154,7 +159,8 @@ async def answer_profile(assistant, question, history, request_id, scope, state)
         assistant._log_failure(request_id, "profile_comparison", error)
     intro = ("Theo hoàn cảnh và nhu cầu bạn vừa chia sẻ, mình đối chiếu lại nhóm phòng đang xem cùng các tiện ích xung quanh:"
              if profile.get("description") else f"Với nhu cầu thuê cho {PERSONA_LABELS.get(persona, 'bạn')}, mình đối chiếu lại nhóm phòng vừa xem theo sinh hoạt và tiện ích xung quanh:")
-    text = intro + "\n\n" + render_profile_table(listings, scope, (advice or {}).get("profileAssessments", []), summaries, groups, persona)
+    text = intro + "\n\n" + render_profile_table(listings, scope, (advice or {}).get("profileAssessments", []), summaries, groups, persona,
+        solo=(state.get("context") or {}).get("occupants") == 1)
     if summaries:
         text += f"\n\nCác địa điểm được liệt kê trong phạm vi {radius / 1000:g} km quanh từng phòng."
     if nearby_note:
@@ -172,6 +178,12 @@ async def answer_profile(assistant, question, history, request_id, scope, state)
     else:
         text += "\n\nMình chưa có đủ cơ sở để chọn một phòng nổi bật hơn cho nhu cầu này."
     followup = guidance.followup_question(state)
+    from homespace_ai.application import renter_consultation as consultation
+    context_note, context_question = consultation.parts(advice, state)
+    if context_note:
+        text += "\n\n" + context_note
+    if consultation.source_quotes(state):
+        followup = context_question
     if followup:
         text += "\n\n" + followup
         state = deepcopy(state)

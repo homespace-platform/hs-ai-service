@@ -33,9 +33,22 @@ V2_RESPONSE_CHECKS = {"MATCH", "NOT_MATCH", "UNKNOWN"}
 SAFE_COVER = re.compile(r"^https://[^\s<>()|\\\"']+$")
 
 
+_PLACE_ABBREVIATIONS = (
+    (re.compile(r"(?i)(?<!\w)(?:đh|dh)\.?(?=\s)"), "Đại học"),
+    (re.compile(r"(?i)(?<!\w)(?:cđ|cd)\.?(?=\s)"), "Cao đẳng"),
+    (re.compile(r"(?i)(?<!\w)hv\.?(?=\s)"), "Học viện"),
+    (re.compile(r"(?i)(?<!\w)bv\.?(?=\s)"), "Bệnh viện"),
+    (re.compile(r"(?i)(?<!\w)tttm\.?(?=\s)"), "Trung tâm thương mại"),
+    (re.compile(r"(?i)(?<!\w)kcn\.?(?=\s)"), "Khu công nghiệp"),
+)
+
+
 def place_query(text: str) -> str:
-    """Keep disambiguating city/campus/address text; Core resolves actual cached names."""
-    return re.sub(r"\s+", " ", text).strip()[:160]
+    """Keep disambiguating city/campus/address text; expand common abbreviations for POI lookup."""
+    normalized = re.sub(r"\s+", " ", text).strip()
+    for pattern, replacement in _PLACE_ABBREVIATIONS:
+        normalized = pattern.sub(replacement, normalized)
+    return normalized[:160]
 
 
 class ListingTools:
@@ -139,14 +152,66 @@ class ListingTools:
             raise ListingToolError("Core repeated an excluded boundary candidate")
         if ids:
             from decimal import Decimal, InvalidOperation
+            from homespace_ai.application.listing_value_advice import max_extra_monthly
             try:
                 ceiling, maximum = Decimal(str(result["budgetCeiling"])), Decimal(str(result["maxExtraMonthly"]))
-                if (not ceiling.is_finite() or ceiling <= 0 or not maximum.is_finite() or not 0 < maximum <= 500000
+                if (not ceiling.is_finite() or ceiling <= 0 or not maximum.is_finite()
+                        or not 0 < maximum <= max_extra_monthly(ceiling)
                         or result.get("budgetField") not in {"rent.monthly_amount", "price_amount"}):
                     raise ValueError
             except (ValueError, InvalidOperation, KeyError):
                 raise ListingToolError("Invalid boundary budget metadata") from None
         return {key: result.get(key) for key in ("budgetField", "budgetCeiling", "maxExtraMonthly", "readAt")} | {"candidateIds": ids}
+
+    async def expand_boundary_candidates(self, search: dict[str, Any], boundary: dict[str, Any],
+                                         displayed_ids: list[str],
+                                         excluded_suggestion_ids: list[str] | None = None) -> dict[str, Any]:
+        """Expand Core's 500k value-opportunity window up to +20% of the budget ceiling."""
+        from copy import deepcopy
+        from decimal import Decimal, InvalidOperation
+        from homespace_ai.application.listing_value_advice import max_extra_monthly
+
+        field = boundary.get("budgetField")
+        if field not in {"rent.monthly_amount", "price_amount"}:
+            return boundary
+        try:
+            ceiling = Decimal(str(boundary.get("budgetCeiling") or 0))
+            current_extra = Decimal(str(boundary.get("maxExtraMonthly") or 0))
+        except (InvalidOperation, ValueError, TypeError):
+            return boundary
+        target_extra = max_extra_monthly(ceiling)
+        if ceiling <= 0 or target_extra <= current_extra:
+            return boundary
+        leaves = (search.get("where") or {}).get("all")
+        if not isinstance(leaves, list):
+            return boundary
+        replaced = False
+        allow_at_ceiling = False
+        new_leaves = []
+        for leaf in leaves:
+            if (isinstance(leaf, dict) and leaf.get("field") == field
+                    and leaf.get("op") in {"lt", "lte"}):
+                allow_at_ceiling = leaf.get("op") == "lt"
+                replaced = True
+                continue
+            new_leaves.append(deepcopy(leaf))
+        if not replaced:
+            return boundary
+        new_leaves.append({"field": field, "op": "gte" if allow_at_ceiling else "gt", "value": str(int(ceiling))})
+        new_leaves.append({"field": field, "op": "lte", "value": str(int(ceiling + target_extra))})
+        excluded = list(dict.fromkeys([*displayed_ids, *(excluded_suggestion_ids or [])]))[-50:]
+        expanded_payload = {**deepcopy(search), "where": {"all": new_leaves}, "limit": 8,
+                            "excludeIds": excluded, "evidence": False}
+        try:
+            res = await self.search_v2(expanded_payload)
+        except (ListingToolError, ListingSearchRejected):
+            return boundary
+        blocked = set(excluded)
+        merged = list(dict.fromkeys(
+            [i for i in (boundary.get("candidateIds") or []) if i not in blocked]
+            + [i for i in res["listingIds"] if i not in blocked]
+        ))[:8]
+        return {**boundary, "candidateIds": merged, "maxExtraMonthly": int(target_extra)}
 
     async def resolve_place(self, query: str) -> list[dict[str, Any]]:
         """Candidates from the stored POI catalog only. Never a provider call, never a guessed ID."""
@@ -295,6 +360,26 @@ class ListingTools:
             nearby["placeId"] = candidates[0]["placeId"]
         return {"arguments": {"filters": arguments.get("filters", []), "sort": arguments.get("sort", "newest"),
                               "limit": arguments.get("limit", 5), "nearby": nearby}}
+
+    async def extra_listings(self, payload: dict[str, Any], limit: int = 4) -> list[dict[str, Any]]:
+        """Fetch up to `limit` extra listing details for direct footer links."""
+        import asyncio
+        capped = max(1, min(limit, 4))
+        result = await self.search_v2({**payload, "limit": capped, "evidence": False})
+        excluded = set(payload.get("excludeIds") or [])
+        ids = [i for i in result["listingIds"] if i not in excluded][:capped]
+        if not ids:
+            return []
+        semaphore = asyncio.Semaphore(4)
+
+        async def read_one(identifier: str) -> dict[str, Any] | None:
+            async with semaphore:
+                try:
+                    return await self.detail(identifier)
+                except ListingToolError:
+                    return None
+
+        return [item for item in await asyncio.gather(*(read_one(i) for i in ids)) if item is not None]
 
     @staticmethod
     def _json(response: Any) -> dict[str, Any]:

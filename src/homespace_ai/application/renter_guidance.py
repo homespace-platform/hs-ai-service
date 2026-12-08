@@ -5,10 +5,14 @@ from homespace_ai.application.vietnamese_text import fold_text
 
 PERSONAS = {"STUDENT", "WORKING", "FAMILY", "REMOTE", "OTHER"}
 ADVICE_GROUPS = {"EDUCATION", "HEALTHCARE", "SHOPPING", "FOOD_DRINK", "FINANCE", "TRANSPORT", "RECREATION"}
-PROFILE_TERMS = {"FAMILY": {"gia dinh", "ho gia dinh"}, "STUDENT": {"sinh vien", "hoc sinh", "sv"},
-                 "WORKING": {"nguoi di lam", "nhan vien", "cong nhan", "dan van phong"},
+PROFILE_TERMS = {"FAMILY": {"gia dinh", "ho gia dinh"}, "STUDENT": {"sinh vien", "hoc sinh", "sv", "di hoc"},
+                 "WORKING": {"nguoi di lam", "nhan vien", "cong nhan", "dan van phong", "di lam"},
                  "REMOTE": {"lam viec tu xa", "remote", "work from home"}}
 MAIN_REFERENCE = re.compile(r"ban (?:uu tien|khuyen|chon)|phong (?:duoc chon|ban chon|ban uu tien)")
+
+
+def occupancy_only(text: str) -> bool:
+    return bool(re.fullmatch(r"\d+\s+nguoi(?:\s+o)?", fold_text(text.strip())))
 
 
 def consultation_request(question: str) -> bool:
@@ -23,12 +27,20 @@ def self_context_statement(question: str) -> bool:
     """
     text = fold_text(question)
     self_description = re.search(r"\b(?:toi|minh|em|tui|bon minh|chung toi|vo chong|gia dinh|bo me|anh|chi|co|chu|bac|con)\b.{0,35}"
-                                 r"\b(?:la|lam|dang|nghi|ve huu|song|vua|kinh doanh|ban hang|chay|thue cho)\b", text)
-    return bool(profile_update(question) or self_description)
+                                 r"\b(?:la|lam|dang|nghi|ve huu|song|vua|nuoi|du dinh|se|kinh doanh|ban hang|chay|thue cho)\b", text)
+    family_plan = re.search(r"\b(?:\d+\s+)?vo chong\b.{0,65}\b(?:tuong lai|du dinh|sap|se)\b", text)
+    return bool(profile_update(question) or self_description or family_plan)
 
 
 def contextual_consultation(question: str, state: dict | None = None) -> bool:
     return self_context_statement(question) or consultation_request(question)
+
+
+def occupation_reply(question: str, history: list[dict]) -> bool:
+    previous = next((m.get("content", "") for m in reversed(history) if m.get("role") == "assistant"), "")
+    text = fold_text(question).strip()
+    return ("ban lam nghe gi" in fold_text(previous) and 0 < len(text) <= 120
+            and '?' not in text and not re.search(r"\b(?:tim|doi|bo|khong|xem them|trieu|ngan sach|phuong|o duong)\b", text))
 
 
 def quantified_context_reply(question: str) -> bool:
@@ -83,7 +95,7 @@ def profile_update(question: str, proposed=None) -> dict:
     result = {}
     if re.search(r"\bneu\b.*\bthi\b", text):
         return result
-    patterns = (("FAMILY", r"(?:gia dinh (?:toi|minh|em)|(?:toi|minh|em).{0,25}cho gia dinh|vo chong (?:toi|minh|em))"),
+    patterns = (("FAMILY", r"(?:gia dinh (?:toi|minh|em)|(?:toi|minh|em).{0,25}cho gia dinh|vo chong (?:toi|minh|em)|\b(?:hai|2) vo chong\b)"),
                 ("REMOTE", r"(?:toi|minh|em).{0,20}(?:lam (?:viec )?(?:tu xa|remote)|work from home)"),
                 ("STUDENT", r"\b(?:toi|minh|em|bon minh|tui)\s+(?:(?:hien tai|hien|van|dang)\s+)?(?:la\s+)?(?:sinh vien|hoc sinh|sv)\b"),
                 ("WORKING", r"\b(?:toi|minh|em|bon minh|tui)\s+(?:(?:hien tai|hien|da|dang|la)\s+){0,3}(?:nguoi di lam|di lam|dan van phong|nhan vien|cong nhan)\b"))
@@ -102,6 +114,7 @@ def profile_update(question: str, proposed=None) -> dict:
         quote, persona = proposed.get("quote"), proposed.get("persona")
         if (persona in PERSONAS and isinstance(quote, str) and 0 < len(quote.strip()) <= 220
                 and fold_text(quote.strip()) in text
+                and not occupancy_only(quote)
                 and not re.search(r"\b(?:neu|gia su)\b", fold_text(quote))
                 and not re.search(r"\b(?:toi|minh|em|bon minh|tui)\s+(?:khong|ko|chua)\s+(?:phai\s+)?(?:la|di lam)\b", fold_text(quote))):
             result["persona"] = persona
@@ -111,7 +124,10 @@ def profile_update(question: str, proposed=None) -> dict:
                 result["adviceGroups"] = list(dict.fromkeys(groups))
         for field in ("studyPlace", "workPlace"):
             value = proposed.get(field)
-            if isinstance(value, str) and value.strip() and len(value) <= 160 and fold_text(value.strip()) in text:
+            generic = {'truong','dai hoc','truong dai hoc','cao dang','cong ty','noi lam viec',
+                       'o nha','tai nha','lam viec tai nha','lam viec tu xa','truong hoc'}
+            if (isinstance(value, str) and value.strip() and len(value) <= 160
+                    and fold_text(value.strip()) in text and fold_text(value.strip()) not in generic):
                 result[field] = value.strip()
     return result
 
@@ -186,6 +202,12 @@ def missing_basics(state: dict) -> list[str]:
     return missing
 
 
+def required_before_search(state: dict) -> list[str]:
+    """Search when a city, ward, landmark or exact street has been supplied."""
+    from homespace_ai.application.renter_search_state import has_scope
+    return [] if has_scope(state) else ["LOCATION"]
+
+
 def intake_question(missing: list[str], state: dict | None = None) -> str:
     questions = {"LOCATION": "Bạn muốn thuê ở khu vực nào, hoặc gần trường/nơi làm việc nào?",
                  "BUDGET": "Ngân sách tối đa mỗi tháng của bạn là bao nhiêu: riêng tiền thuê hay gồm cả các khoản phí?",
@@ -202,8 +224,6 @@ def followup_question(state: dict) -> str | None:
     profile = state.get("renterProfile") or {}
     persona = profile.get("persona")
     questions = []
-    if not persona:
-        questions.append("Bạn tìm chỗ ở để đi học, đi làm hay cho gia đình? Mình sẽ tư vấn sát nhu cầu của bạn hơn.")
     if persona == "STUDENT" and not profile.get("studyPlace") and not state.get("target"):
         questions.append("Bạn đang học trường nào, và có muốn ưu tiên ở gần trường không?")
     if persona == "WORKING" and not profile.get("workPlace") and not state.get("target"):

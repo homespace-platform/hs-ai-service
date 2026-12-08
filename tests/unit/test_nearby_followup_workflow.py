@@ -135,19 +135,20 @@ async def test_boundary_runs_once_for_initial_area_then_only_after_ward_or_city_
     assert rs.sanitize(first.listing_context["searchState"])["boundaryArea"]
     a.planner.plan_result = search(moreResults=True)
     await chat.ask("Xem thêm")
+    assert len(a.tools.value_calls) == 1
     a.planner.plan_result = search(c("rent.monthly_amount", "lte", 4000000))
     await chat.ask("Tăng ngân sách tối đa 4 triệu")
-    assert len(a.tools.value_calls) == 1
+    assert len(a.tools.value_calls) == 2
     a.planner.plan_result = search(ward="An Nhơn", city="HCM")
     await chat.ask("Chuyển sang phường An Nhơn, HCM")
-    assert len(a.tools.value_calls) == 2
+    assert len(a.tools.value_calls) == 3
     a.planner.plan_result = search(city="Hà Nội")
     await chat.ask("Đổi sang thành phố Hà Nội")
-    assert len(a.tools.value_calls) == 3
+    assert len(a.tools.value_calls) == 4
     state = rs.sanitize(chat.state())
     a.planner.plan_result = search(c("rent.monthly_amount", "lte", 4500000))
     await a.try_answer("Tăng lên 4,5 triệu", chat.messages[-8:], "restored", state=state)
-    assert len(a.tools.value_calls) == 3
+    assert len(a.tools.value_calls) == 5
 
 
 def test_legacy_paging_and_explicit_reset_in_same_area_cannot_retrigger_boundary():

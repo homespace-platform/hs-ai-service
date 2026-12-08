@@ -1,5 +1,6 @@
 """Ground semantic renter circumstances without generating any listing predicate."""
 import asyncio
+import re
 
 from homespace_ai.application import renter_guidance as guidance
 from homespace_ai.application.vietnamese_text import fold_text
@@ -27,12 +28,21 @@ async def read_context(generator, question: str, current_profile: dict) -> tuple
 
     changed = quotes("newCriteriaQuotes", 8)
     needs = quotes("needs", 6)
+    from homespace_ai.application.renter_criteria import grounded_future_plans
+    future_plans = grounded_future_plans(question, quotes("futurePlans", 4))
+    clear_plans = raw.get("clearFuturePlans")
+    if type(clear_plans) is not bool or (clear_plans and not re.search(
+            r"\b(?:khong con|huy|bo)\b.{0,50}\b(?:du dinh|ke hoach|co con|em be|tuong lai)\b", text)):
+        raise ListingToolError("Ungrounded future plan removal")
+    update = {"needs": [need for need in needs if need not in future_plans], "futurePlans": future_plans}
+    if clear_plans:
+        update["removeFields"] = ["futurePlans"]
     if raw["persona"] is None:
-        return {}, bool(changed)
+        return update, bool(changed)
     description = raw.get("descriptionQuote")
     if not isinstance(description, str) or not description.strip() or fold_text(description.strip()) not in text:
         raise ListingToolError("Ungrounded renter description")
     profile = guidance.profile_update(question, {**raw, "quote": description})
     if not profile.get("description"):
         raise ListingToolError("Invalid actual renter description")
-    return {"renterProfile": profile, "needs": needs}, bool(changed)
+    return {**update, "renterProfile": profile}, bool(changed)

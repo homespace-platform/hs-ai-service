@@ -27,6 +27,31 @@ router = APIRouter(prefix="/agent", tags=["Agent Ask"])
 GREETING_TEXTS = {"chào", "chào bạn", "xin chào", "hi", "hello", "hey", "chào ai", "chào homespace"}
 
 
+def has_procedural_part(question: str) -> bool:
+    """Detect when a listing search question ALSO asks a HomeSpace workflow/policy question."""
+    text = fold_text(question)
+    if re.search(r"\b(cua toi|cua minh|toi da|minh da)\b", text):
+        return False
+    platform_topic = re.search(
+        r"\b(homespace|ky hop dong|hop dong dien tu|quy trinh|smartca|cach dat coc|cach thanh toan|"
+        r"cach dat lich|cach dang tin|huong dan dang tin|huong dan thue|dieu khoan su dung|chinh sach|xac thuc kyc)\b",
+        text,
+    )
+    cue = re.search(
+        r"\b(the nao|lam sao|ra sao|buoc nao|nhung buoc|quy trinh|cach|co phai|can gi|o dau|cho hoi|hoi them|huong dan)\b|\?",
+        text,
+    )
+    return bool(platform_topic and cue)
+
+
+def _extract_procedural_clause(question: str) -> str:
+    """Trim leading listing-search clause so RAG embedding focuses on the procedural question."""
+    match = re.search(r"(?:,\s*|;\s*|\.\s+)(?:sẵn\s+|tiện(?:\s+thể)?\s+|ngoài ra\s+|mà\s+)?(?:cho\s+(?:mình\s+|tôi\s+|em\s+)?hỏi\s+)?(.+)$", question, re.IGNORECASE)
+    if match and has_procedural_part(match.group(1)):
+        return match.group(1).strip()
+    return question
+
+
 def is_procedural_question(question: str) -> bool:
     """Keep workflow questions out of the live listing and personal-record tools."""
     text = fold_text(question)
@@ -199,6 +224,24 @@ async def generate_answer(
         finally:
             if temporary_gateway:
                 await gateway.aclose()
+        if result is not None and has_procedural_part(question):
+            try:
+                rag_result = await use_cases.ask(
+                    question=_extract_procedural_clause(question),
+                    user_role="ADMIN" if is_admin else "USER",
+                    user_name=user.name,
+                    locale="vi-VN",
+                    conversation_id=conversation_id,
+                    request_id=request_id,
+                )
+                if rag_result.status == "ANSWERED" and rag_result.answer:
+                    result.answer = f"{result.answer}\n\n---\n\n**Về quy trình trên HomeSpace:**\n\n{rag_result.answer}"
+                    if rag_result.citations:
+                        result.citations = list(result.citations) + list(rag_result.citations)
+                    if "RAG" not in result.data_sources:
+                        result.data_sources = list(result.data_sources) + ["RAG"]
+            except Exception:
+                pass
     if result is None:
         result = await use_cases.ask(
             question=question,

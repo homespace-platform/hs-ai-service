@@ -10,18 +10,34 @@ from homespace_ai.application import renter_guidance as guidance, renter_search_
 from homespace_ai.application.renter_criteria import normalize
 from homespace_ai.application.renter_context_intake import read_context
 from homespace_ai.clients.generative import GenerationUnavailableError, OpenAIGenerativeClient
+from homespace_ai.tools.listings import ListingToolError
 from tests.unit.listing_fakes import IDS, c, search
 from tests.unit.test_listing_tool_planner import CAT, TODAY, strict
 from tests.unit.test_openai_generation import completed, mock_http, settings
 from tests.unit.test_renter_profile_advice import profile_setup
 
 
-def interpreted(persona,quote,groups,changed=()):
+def interpreted(persona,quote,groups,changed=(),future=(),clear_future=False):
     return {"persona":persona,"descriptionQuote":quote,"adviceGroups":groups,"newCriteriaQuotes":list(changed),
-            "needs":[],"studyPlace":None,"workPlace":None}
+            "needs":[],"futurePlans":list(future),"clearFuturePlans":clear_future,
+            "studyPlace":None,"workPlace":None}
+
+
+@pytest.mark.asyncio
+async def test_bare_occupation_answers_our_question_without_searching_for_a_place():
+    a,state,history=profile_setup()
+    history[-1]['content'] += '\nBạn làm nghề gì hoặc đang học ngành nào?'
+    a.generative_client.generate_renter_context=AsyncMock(return_value=interpreted('WORKING','điều dưỡng',['HEALTHCARE','TRANSPORT']))
+    result=await a.try_answer('điều dưỡng',history,'occupation',state=state)
+    assert result.status=='ANSWERED' and a.planner.calls==0
+    assert result.listing_context['searchState']['renterProfile']['description']=='điều dưỡng'
+    assert result.listing_context['searchState']['target']==state['target']
+    assert result.listing_context['searchState']['nearby']==state['nearby']
 
 
 @pytest.mark.parametrize("question,persona", [
+    ("đi học", "STUDENT"),
+    ("đi làm", "WORKING"),
     ("tôi là sinh viên thì nên chọn phòng nào?", "STUDENT"),
     ("Mình là người đi làm, nên chọn phòng nào?", "WORKING"),
     ("Tôi muốn thuê cho gia đình thì nên chọn phòng nào?", "FAMILY"),
@@ -62,6 +78,88 @@ async def test_semantic_context_is_grounded_persisted_and_used_without_a_new_glo
     assert a.generative_client.boundary_calls[-1]["confirmedCriteria"]["renterProfile"]==profile
     for key in ("constraints","location","context","shown"):
         assert result.listing_context["searchState"][key]==before[key]
+
+
+@pytest.mark.asyncio
+async def test_future_family_plan_informs_advice_without_changing_current_occupancy_or_search():
+    a,state,history=profile_setup()
+    question="Hai vợ chồng nhưng tương lai sẽ có em bé"
+    plan="tương lai sẽ có em bé"
+    assert guidance.self_context_statement(question)
+    a.generative_client.generate_renter_context=AsyncMock(return_value=interpreted(
+        "FAMILY","Hai vợ chồng",["HEALTHCARE","SHOPPING","EDUCATION"],future=[plan]))
+    result=await a.try_answer(question,history,"future-family",state=state)
+    saved=result.listing_context["searchState"]
+    assert saved["futurePlans"]==[plan]
+    assert saved["context"]==state["context"]
+    assert all(c in saved["constraints"] for c in state["constraints"])
+    assert any(c["field"]=="occupancy.max_occupants" and c["value"]==2 for c in saved["constraints"])
+    assert not any(c["field"]=="occupancy.max_occupants" and c["value"]==3 for c in saved["constraints"])
+    assert a.planner.calls==0 and not a.tools.value_calls
+    assert a.generative_client.boundary_calls[-1]["confirmedCriteria"]["futurePlans"]==[plan]
+    assert a.tools.nearby_calls[0][2]==["HEALTHCARE","SHOPPING","EDUCATION"]
+
+
+@pytest.mark.asyncio
+async def test_explicit_cancellation_removes_future_plan_without_dropping_room_filters():
+    a,state,history=profile_setup()
+    state["futurePlans"]=["tương lai sẽ có em bé"]
+    state["renterProfile"]={"persona":"FAMILY","description":"Hai vợ chồng"}
+    question="Mình không còn dự định có em bé nữa"
+    assert guidance.self_context_statement(question)
+    a.generative_client.generate_renter_context=AsyncMock(return_value=interpreted(
+        None,None,[],clear_future=True))
+    result=await a.try_answer(question,history,"cancel-family-plan",state=state)
+    saved=result.listing_context["searchState"]
+    assert saved["futurePlans"]==[]
+    assert saved["context"]==state["context"] and saved["constraints"]==state["constraints"]
+    assert a.planner.calls==0
+
+
+def test_context_route_recognizes_solo_student_without_treating_gender_as_a_filter():
+    assert guidance.self_context_statement("Mình là con gái, ở 1 mình lên học đại học")
+    assert guidance.profile_update("Mình là con gái, ở 1 mình lên học đại học")=={}
+
+
+@pytest.mark.asyncio
+async def test_solo_student_context_can_consult_security_facts_without_inventing_a_security_filter():
+    a,state,history=profile_setup()
+    question="Mình là con gái, ở 1 mình lên học đại học"
+    a.tools.details[IDS[0]]["amenities"].append({"code":"CAMERA","name":"Camera"})
+    a.generative_client.generate_renter_context=AsyncMock(return_value=interpreted(
+        "STUDENT",question,["TRANSPORT","SHOPPING"]))
+    result=await a.try_answer(question,history,"solo-student",state=state)
+    saved=result.listing_context["searchState"]
+    assert saved["renterProfile"]["description"]==question
+    assert saved["context"]["occupants"]==1
+    assert not any(c["field"] in {"amenity.SECURITY_24_7","amenity.CAMERA"} for c in saved["constraints"])
+    assert a.generative_client.boundary_calls[-1]["confirmedCriteria"]["renterProfile"]["description"]==question
+    assert "| Thông tin bảo vệ/camera | Camera |" in result.answer
+    assert "Tin chưa cung cấp thông tin về bảo vệ/camera" in result.answer
+
+
+@pytest.mark.asyncio
+async def test_future_plan_quotes_and_removal_must_be_grounded_in_current_message():
+    generator=AsyncMock()
+    generator.generate_renter_context.return_value=interpreted(None,None,[],future=["tương lai có em bé"])
+    with pytest.raises(ListingToolError,match="Ungrounded renter context quotes"):
+        await read_context(generator,"Hai vợ chồng đang tìm phòng",{})
+    generator.generate_renter_context.return_value=interpreted(None,None,[],clear_future=True)
+    with pytest.raises(ListingToolError,match="Ungrounded future plan removal"):
+        await read_context(generator,"Mình vẫn dự định có em bé",{})
+
+
+def test_initial_family_search_keeps_future_child_out_of_current_capacity_filter():
+    question="Tìm phòng cho 2 vợ chồng ở Hạnh Thông HCM, tương lai sẽ có em bé"
+    plan="tương lai sẽ có em bé"
+    args=search(ward="Hạnh Thông",city="HCM",futurePlans=[plan],context={"occupants":2}).arguments
+    update=normalize(question,args,CAT,None,TODAY)
+    assert update["futurePlans"]==[plan]
+    assert update["context"]["occupants"]==2
+    assert any(c["field"]=="occupancy.max_occupants" and c["value"]==2 for c in update["constraints"])
+    assert not any(c["field"]=="occupancy.max_occupants" and c["value"]==3 for c in update["constraints"])
+    assert normalize(question,search(ward="Hạnh Thông",city="HCM",futurePlans=["trẻ sẽ đi học"]).arguments,
+                     CAT,None,TODAY)["futurePlans"]==[plan]
 
 
 @pytest.mark.asyncio

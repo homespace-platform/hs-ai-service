@@ -48,7 +48,7 @@ async def test_search_answer_is_a_key_field_table_without_asking_for_one():
                 "| WC | Riêng | Chung |", "| Cửa sổ | Có | Chưa rõ |", "| Gửi xe máy | Tối đa 2 xe; không thu phí riêng | Không nhận gửi xe |"]:
         assert row in answer
     assert "| Tiện ích" not in answer and "| WiFi" not in answer, "Default table keeps to key fields"
-    assert "thêm vào bảng" in answer and result.listing_ids == IDS[:2]
+    assert "Bấm tên hoặc ảnh để xem chi tiết tin" in answer and result.listing_ids == IDS[:2]
     assert assistant.generative_client.kwargs is None
 
 
@@ -159,7 +159,7 @@ def test_mixed_categories_mark_rows_that_do_not_apply():
     assert "| Khu vực | Phường Hạnh Thông | Phường Gò Vấp |" in table
     assert "| Phòng ngủ | — | 3 |" in table and "| WC | Riêng | — |" in table and "| Số tầng | — | 4 |" in table
     assert "| Nội thất | Đầy đủ | Cơ bản |" in table and "| Gửi xe máy | Tối đa 2 xe; không thu phí riêng | Tối đa 2 xe; 100.000 đ/xe/tháng |" in table
-    assert "‘—’" in table
+    assert "‘—’" not in table
 
 
 def test_many_listings_split_into_tables_of_four_columns_and_cells_are_safe():

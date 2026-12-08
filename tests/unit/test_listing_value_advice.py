@@ -73,6 +73,35 @@ async def test_budget_boundary_is_from_customer_ceiling_and_full_context_reaches
 
 
 @pytest.mark.asyncio
+async def test_single_room_can_be_recommended_without_invented_comparison_and_shows_soft_budget_gap():
+    item = rooms()[0]
+    item["pricing"]["amount"] = 8500000
+    criteria = {"constraints": [c("rent.monthly_amount", "approx", "10000000", "preference")]}
+    generator = AsyncMock()
+    generator.generate_value_advice.return_value = {"selectedId": None, "mainRecommendation": {"listingId": item["id"], "fields": []}}
+    result = await value.evaluate("Phòng khoảng 10 triệu", criteria, [item], [], {"candidateIds": []}, generator,
+                                  CAT, recommend_main=True)
+    assert result["main"] == {"listingId": item["id"], "reasons": []}
+    evidence = generator.generate_value_advice.await_args.kwargs["evidence"]
+    assert evidence["preferredMonthlyRent"] == 10000000
+    assert evidence["mainListings"][0]["rentDifferenceFromPreference"] == -1500000
+    assert "thấp hơn 1.500.000đ/tháng so với mức dự kiến 10.000.000đ/tháng" in value.rent_preference_note(item, criteria)
+
+
+@pytest.mark.asyncio
+async def test_judge_may_abstain_when_only_room_is_far_from_soft_budget():
+    item = rooms()[0]
+    item["pricing"]["amount"] = 8500000
+    criteria = {"constraints": [c("rent.monthly_amount", "approx", "3000000", "preference")]}
+    generator = AsyncMock()
+    generator.generate_value_advice.return_value = {"selectedId": None, "mainRecommendation": {"listingId": None, "fields": []}}
+    result = await value.evaluate("Phòng khoảng 3 triệu", criteria, [item], [], {"candidateIds": []}, generator,
+                                  CAT, recommend_main=True)
+    assert result["main"] is None
+    assert generator.generate_value_advice.await_args.kwargs["evidence"]["mainListings"][0]["rentDifferenceFromPreference"] == 5500000
+
+
+@pytest.mark.asyncio
 async def test_boundary_payload_shares_metadata_without_losing_room_values_or_fee_units():
     mains, proposed = rooms(), candidate()
     for item in mains + [proposed]:
