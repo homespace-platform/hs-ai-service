@@ -26,7 +26,7 @@ def validate(raw, quotes):
             or re.search(r'\d',note)
             or question is not None and (not isinstance(question,str) or not 1 <= len(question.strip()) <= 240)):
         return None
-    if question and re.search(r'^(?:phong|can ho|toa nha|tin)\b',fold_text(question.strip())):
+    if question and re.search(r'^(?:phong|can ho|toa nha|tin|chinh sach|noi quy|gio giac|tien ich|muc do)\b', fold_text(question.strip())):
         question = None  # Do not ask the renter to supply facts about a listing.
     return {'sourceQuotes':sources,'note':note.strip(),'question':question.strip() if question else None}
 

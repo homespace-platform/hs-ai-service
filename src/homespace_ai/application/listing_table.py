@@ -210,6 +210,49 @@ def _key_rows(listings: list[dict[str, Any]], distances: dict[str, int]) -> list
     return [(label, [getter(item) for item in listings]) for label, getter in getters]
 
 
+def _context_rows(listings: list[dict[str, Any]], question: str) -> list[Row]:
+    if not question:
+        return []
+    rows: list[Row] = []
+    if re.search(r"về khuya|ca đêm|làm đêm|khuya|nửa đêm|giờ giấc|giờ ra vào|tự do giờ|an ninh|bảo vệ|camera", question, re.IGNORECASE):
+        access_labels = {"FLEXIBLE": "Tự do", "CURFEW": "Có giờ giới nghiêm", "KEYCARD_24_7": "Thẻ từ 24/7"}
+
+        def access_hours(item: dict[str, Any]) -> str:
+            if item.get("category") != "ROOM":
+                return ABSENT
+            detail = _detail(item)
+            raw = detail.get("accessHoursType")
+            label = access_labels.get(raw)
+            if not label:
+                return UNKNOWN
+            curfew = detail.get("curfewTime")
+            return f"{label} ({curfew})" if raw == "CURFEW" and curfew else label
+
+        def has_amenity(item: dict[str, Any], code: str) -> str:
+            return "Có" if any(row.get("code") == code for row in item.get("amenities") or []) else ABSENT
+
+        rows.append(("Giờ ra vào", [access_hours(item) for item in listings]))
+        rows.append(("Bảo vệ 24/7", [has_amenity(item, "SECURITY_24_7") for item in listings]))
+        rows.append(("Camera", [has_amenity(item, "CAMERA") for item in listings]))
+    if re.search(r"ngủ lại|qua đêm|sang chơi|bạn (?:gái|trai|bè)?.{0,20}(?:ngủ|ở lại)|khách qua đêm", question, re.IGNORECASE):
+        rows.append(("Khách qua đêm", [_policy_value(item, "overnightGuestPolicy") for item in listings]))
+    if re.search(r"thú cưng|vật nuôi|nuôi (?:chó|mèo|thú)|bé mèo|bé chó", question, re.IGNORECASE):
+        rows.append(("Nuôi thú cưng", [_policy_value(item, "petPolicy") for item in listings]))
+    return rows
+
+
+def _policy_value(item: dict[str, Any], code: str) -> str:
+    row = next((r for r in item.get("policies") or [] if r.get("code") == code), None)
+    if row is None:
+        return ABSENT
+    raw = row.get("value")
+    if raw in PERMISSION:
+        return PERMISSION[raw]
+    if raw is None or raw == "":
+        return UNKNOWN
+    return _cell(f"{raw} {row['unitLabel']}" if row.get("unitLabel") else raw, 70)
+
+
 def _union(listings: list[dict[str, Any]], name: str, key: Callable[[dict[str, Any]], str | None]) -> list[str]:
     names: list[str] = []
     for item in listings:
@@ -360,8 +403,9 @@ def _image(item: dict[str, Any], name: str) -> str:
 
 
 def listing_table(listings: list[dict[str, Any]], references: list[str], sections: list[str] | None = None,
-                  distances: dict[str, int] | None = None, *, compact: bool = False, charge_types: set[str] | None = None) -> str:
-    """Markdown tables, one column per listing (5 per table), headed by the selectionScope position.
+                  distances: dict[str, int] | None = None, *, compact: bool = False,
+                  charge_types: set[str] | None = None, context_question: str = "") -> str:
+    """Markdown tables, one column per listing (4 per table), headed by the selectionScope position.
 
     The header links to the public listing and the first row is its cover image, so the table replaces cards.
     """
@@ -372,8 +416,17 @@ def listing_table(listings: list[dict[str, Any]], references: list[str], section
         rows: list[Row] = [("Giá thuê", [_price(item) for item in listings])]
         for name in sections:
             rows += _charge_rows(listings, charge_types) if name == "charges" else BUILDERS[name](listings)
+        highlighted: set[str] = set()
     else:
-        rows = _key_rows(listings, distances or {})
+        key_rows = _key_rows(listings, distances or {})
+        context_rows = _context_rows(listings, context_question)
+        highlighted = {label for label, _ in context_rows}
+        if context_rows:
+            # Place highlighted contextual criteria right after Giá thuê so they stand out immediately.
+            insert_at = next((idx + 1 for idx, (lbl, _) in enumerate(key_rows) if lbl == "Giá thuê"), 0)
+            rows = key_rows[:insert_at] + context_rows + key_rows[insert_at:]
+        else:
+            rows = key_rows
     categories = {item.get("category") for item in listings}
     noun = COLUMN.get(next(iter(categories)), "Tin") if len(categories) == 1 else "Tin"
     names = [f"{noun} {references.index(item['id']) + 1 if item['id'] in references else index}"
@@ -388,11 +441,16 @@ def listing_table(listings: list[dict[str, Any]], references: list[str], section
                  "| --- | " + " | ".join("---" for _ in headers[part]) + " |"]
         if not compact:
             lines += ["| Tiêu đề | " + " | ".join(titles[part]) + " |", "| Ảnh | " + " | ".join(images[part]) + " |"]
-        lines += ["| " + _cell(label) + " | " + " | ".join(_cell(v) for v in values[part]) + " |" for label, values in rows]
+        for label, values in rows:
+            if label in highlighted:
+                lbl_cell = f"**★ {_cell(label)}**"
+                val_cells = [f"**{_cell(v)}**" if v not in {ABSENT, UNKNOWN} else _cell(v) for v in values[part]]
+            else:
+                lbl_cell = _cell(label)
+                val_cells = [_cell(v) for v in values[part]]
+            lines.append("| " + lbl_cell + " | " + " | ".join(val_cells) + " |")
         tables.append("\n".join(lines))
     result = "\n\n".join(tables)
-    if any(ABSENT in values for _, values in rows):
-        result += "\n\n‘—’: tin không ghi mục này hoặc không áp dụng cho loại hình."
     return result
 
 

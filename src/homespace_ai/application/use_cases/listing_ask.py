@@ -863,7 +863,7 @@ class ListingAsk:
 
         def table_for(selected: list[str]) -> str:
             rows = [full[value] for value in selected if value in full] or [full[value] for value in ids if value in full]
-            return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types) if show_table else ""
+            return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types, context_question=question) if show_table else ""
 
         # Every search page (first hit, "xem thêm", refinements) uses the same table. Advice is the only prose path.
         if tool == "search_listings" and not recommend and (
