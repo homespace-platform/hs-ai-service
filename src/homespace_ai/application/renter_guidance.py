@@ -228,6 +228,38 @@ def followup_question(state: dict) -> str | None:
         questions.append("Bạn đang học trường nào, và có muốn ưu tiên ở gần trường không?")
     if persona == "WORKING" and not profile.get("workPlace") and not state.get("target"):
         questions.append("Bạn có muốn ưu tiên gần nơi làm việc không? Nếu có, bạn cho mình biết khu vực hoặc nơi làm nhé.")
+
+    location = state.get("location") or {}
+    has_street = any(c.get("field") == "street" for c in state.get("constraints") or [])
+    broad_city = bool(location.get("city") and not location.get("ward") and not state.get("target") and not has_street)
+    missing = missing_basics(state) if (location or state.get("target") or has_street) else []
+
+    if broad_city:
+        city = location["city"]
+        extras = []
+        if "BUDGET" in missing:
+            extras.append("tầm ngân sách")
+        if "CATEGORY" in missing:
+            extras.append("loại hình (phòng trọ, căn hộ hay nhà nguyên căn)")
+        if "OCCUPANTS" in missing:
+            extras.append("số người ở")
+        if extras:
+            tail = " và ".join(extras[:2])
+            questions.append(f"Vì {city} khá rộng, bạn muốn ưu tiên phường/khu vực cụ thể nào và {tail} để mình lọc sát hơn?")
+        else:
+            questions.append(f"Vì {city} khá rộng, bạn muốn ưu tiên phường/xã hoặc khu vực cụ thể nào để mình lọc gọn hơn?")
+    elif missing:
+        parts = []
+        if "BUDGET" in missing:
+            parts.append("ngân sách tối đa mỗi tháng")
+        if "CATEGORY" in missing:
+            parts.append("loại hình ưu tiên (phòng trọ, căn hộ hay nhà nguyên căn)")
+        if "OCCUPANTS" in missing and len(parts) < 2:
+            parts.append("số người ở")
+        if parts:
+            asked_items = " và ".join(parts[:2])
+            questions.append(f"Để lọc sát nhu cầu hơn, bạn cho mình biết thêm {asked_items} nhé?")
+
     return next((q for q in questions if q not in state.get("guidanceAsked", [])), None)
 
 

@@ -849,12 +849,12 @@ class ListingAsk:
             feedback = value_advice.render_no_boundary(boundary_check)
             if feedback and not consultation.source_quotes(persist):
                 answer.answer += "\n\n" + feedback
-            followup = guidance.followup_question(persist)
+            followup = guidance.followup_question(persist) if not more else None
             context_note, context_question = consultation.parts(advice, persist)
             if context_note and not more:
                 answer.answer += "\n\n" + context_note
             if consultation.source_quotes(persist):
-                followup = context_question if not more else None
+                followup = (context_question or followup) if not more else None
             if followup:
                 answer.answer += "\n\n" + followup
                 persist["guidanceAsked"] = list(dict.fromkeys((persist.get("guidanceAsked") or []) + [followup]))[-6:]

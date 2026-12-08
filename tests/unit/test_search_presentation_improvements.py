@@ -250,6 +250,35 @@ def test_place_query_expands_common_vietnamese_abbreviations():
     assert place_query("KCN Tân Bình") == "Khu công nghiệp Tân Bình"
 
 
+def test_colloquial_occupants_and_narrowing_followup_questions():
+    from homespace_ai.application import renter_guidance as guidance
+    from homespace_ai.application.renter_criteria import occupants
+
+    assert occupants("Tụi mình 2 đứa với 1 bé mèo, tìm phòng ở TP.HCM") == 2
+
+    broad_city = rs.empty_state() | {
+        "location": {"cityId": "12", "city": "Thành phố Hồ Chí Minh"},
+        "context": {"occupants": 2},
+    }
+    q_broad = guidance.followup_question(broad_city)
+    assert q_broad and "Thành phố Hồ Chí Minh" in q_broad and "phường/khu vực cụ thể" in q_broad and "ngân sách" in q_broad
+
+    ward_missing_budget = rs.empty_state() | {
+        "location": {"wardId": "24588", "ward": "Phường Gò Vấp", "cityId": "12", "city": "Thành phố Hồ Chí Minh"},
+        "context": {"occupants": 2},
+    }
+    q_ward = guidance.followup_question(ward_missing_budget)
+    assert q_ward and "ngân sách" in q_ward and "loại hình" in q_ward
+
+    complete = rs.empty_state() | {
+        "location": {"wardId": "24588", "ward": "Phường Gò Vấp", "cityId": "12", "city": "Thành phố Hồ Chí Minh"},
+        "context": {"occupants": 2},
+        "constraints": [c("rent.monthly_amount", "lte", "6000000"), c("category", "eq", "ROOM")],
+    }
+    assert guidance.followup_question(complete) is None
+
+
+
 
 
 

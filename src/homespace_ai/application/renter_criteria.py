@@ -197,7 +197,9 @@ def occupants(question: str, current: int | None = None) -> int | None:
     else:
         match = re.search(r"\b(?:o|cho|nhom|gom|cung|danh cho|phong)\s+" + numbers + r"\s*(?:nguoi|minh|ban|dua)\b", text)
     if not match:
-        match = re.search(r"\b(\d{1,2}|" + "|".join(NUM_WORDS) + r")\s*(?:nguoi o|nguoi\b)", text)
+        match = re.search(r"\b(\d{1,2}|" + "|".join(NUM_WORDS) + r")\s*(?:nguoi o|nguoi\b|dua\b)", text)
+    if not match:
+        match = re.search(r"\b(?:tui minh|bon minh|chung minh|chung toi)\s+" + numbers + r"\s*(?:dua|ban|nguoi)\b", text)
     if not match:
         match = re.search(r"\b(2|hai)\s+vo chong\b", text)
     if not match:
