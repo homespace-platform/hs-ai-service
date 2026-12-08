@@ -542,6 +542,11 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
                 "factMatrix": _judge_matrix(list(mains.values()) + [item["facts"] for item in pool.values()]),
                 "readAt": boundary.get("readAt")}
     evidence["recommendationFocus"] = focus
+    from homespace_ai.application.renter_consultation import source_quotes, validate as validate_consultation
+    quotes = source_quotes(criteria)
+    if quotes:
+        evidence["consultationQuotes"] = quotes
+        evidence["questionsAlreadyAsked"] = criteria.get("guidanceAsked") or []
     if compare_priorities:
         evidence["priorityOptions"] = {}
         for objective in ("COST", "SPACE", "AMENITIES"):
@@ -560,6 +565,7 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
     decision = await generator.generate_value_advice(question=question, evidence=evidence)
     if not isinstance(decision, dict):
         raise ListingToolError("Invalid boundary decision")
+    consultation = validate_consultation(decision.get("contextAdvice"), quotes)
     main = _main_recommendation(decision.get("mainRecommendation"), mains, main_listings, criteria,
                                 focus=focus) if recommend_main else None
     priorities = []
@@ -599,8 +605,8 @@ async def evaluate(question: str, criteria: dict, main_listings: list[dict], can
         boundary_outcome = {"status": "UNAVAILABLE", "reason": "INVALID_BOUNDARY_EVIDENCE"}
     if profile_comparison and recommend_main:
         rows = profile_assessments(decision.get("profileAssessments"), mains, criteria)
-        return {"main": main, "boundary": suggestion, "profileAssessments": rows}
-    return {"main": main, "boundary": suggestion, "priorities": priorities,
+        return {"main": main, "boundary": suggestion, "profileAssessments": rows, "contextAdvice": consultation}
+    return {"main": main, "boundary": suggestion, "priorities": priorities, "contextAdvice": consultation,
             "boundaryOutcome": boundary_outcome} if recommend_main else suggestion
 
 

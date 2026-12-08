@@ -38,6 +38,7 @@ from homespace_ai.application.renter_criteria import normalize, boundary_policy
 from homespace_ai.application.renter_dates import request_today
 from homespace_ai.application import listing_value_advice as value_advice
 from homespace_ai.application import renter_guidance as guidance
+from homespace_ai.application import renter_consultation as consultation
 from homespace_ai.application.listing_recommendation_explanation import explain as explain_main_choice
 from homespace_ai.application.amenity_intent import ambiguous_amenities
 from homespace_ai.application.answer_context import listing_focus, AnswerContext
@@ -459,6 +460,7 @@ class ListingAsk:
                 # An inventory question asks for places, not an unsolicited room verdict.
                 return answer
         main = None
+        advice = None
         try:
             async with asyncio.timeout(value_advice_timeout_seconds()):
                 if self.catalog is None:
@@ -486,6 +488,9 @@ class ListingAsk:
             self._log_failure(request_id, "main_recommendation", error)
         if nearby_only and not main:
             answer.answer += "\n\nMình chưa có đủ khác biệt về tiện ích xung quanh để ưu tiên một phòng hơn các phòng còn lại."
+        context_note, context_question = consultation.parts(advice, criteria)
+        if context_note:
+            answer.answer += "\n\n" + context_note
         if nearby_only:
             profile = criteria.get("renterProfile") or {}
             followup = ("Bạn muốn ưu tiên gần đúng trường nào?" if profile.get("persona") == "STUDENT" and not profile.get("studyPlace") and not criteria.get("target") else
@@ -497,6 +502,8 @@ class ListingAsk:
             followup = None
         else:
             followup = guidance.followup_question(criteria)
+        if consultation.source_quotes(criteria):
+            followup = context_question
         if followup:
             answer.answer += "\n\n" + followup
             criteria = deepcopy(criteria)
@@ -708,6 +715,7 @@ class ListingAsk:
         boundary_check = {"status": "SKIPPED", "reason": "PAGINATION" if more else "DISPLAYED_SCOPE" if within
                           else "SAME_AREA" if not allow_boundary else "INELIGIBLE" if not eligible_boundary
                           else "HISTORY_LIMIT" if len(seen_boundary) >= 40 else "GENERATOR_UNAVAILABLE"}
+        advice = None
         if answer.status == "ANSWERED" and displayed and hasattr(self.generative_client, "generate_value_advice"):
             try:
                 async with asyncio.timeout(value_advice_timeout_seconds()):
@@ -771,9 +779,14 @@ class ListingAsk:
                 if boundary_check["status"] in {"CHECKING", "SUGGESTED"}:
                     boundary_check.update(status="UNAVAILABLE", reason="COMPARISON_FAILED")
             feedback = value_advice.render_no_boundary(boundary_check)
-            if feedback:
+            if feedback and not consultation.source_quotes(persist):
                 answer.answer += "\n\n" + feedback
             followup = guidance.followup_question(persist)
+            context_note, context_question = consultation.parts(advice, persist)
+            if context_note and not more:
+                answer.answer += "\n\n" + context_note
+            if consultation.source_quotes(persist):
+                followup = context_question if not more else None
             if followup:
                 answer.answer += "\n\n" + followup
                 persist["guidanceAsked"] = list(dict.fromkeys((persist.get("guidanceAsked") or []) + [followup]))[-6:]

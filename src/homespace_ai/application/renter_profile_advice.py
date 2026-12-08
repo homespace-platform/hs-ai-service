@@ -161,8 +161,6 @@ async def answer_profile(assistant, question, history, request_id, scope, state)
              if profile.get("description") else f"Với nhu cầu thuê cho {PERSONA_LABELS.get(persona, 'bạn')}, mình đối chiếu lại nhóm phòng vừa xem theo sinh hoạt và tiện ích xung quanh:")
     text = intro + "\n\n" + render_profile_table(listings, scope, (advice or {}).get("profileAssessments", []), summaries, groups, persona,
         solo=(state.get("context") or {}).get("occupants") == 1)
-    if state.get("futurePlans"):
-        text += "\n\nKế hoạch sau này của bạn được dùng để cân nhắc lựa chọn ở lâu dài, chưa trở thành điều kiện lọc phòng hiện tại."
     if summaries:
         text += f"\n\nCác địa điểm được liệt kê trong phạm vi {radius / 1000:g} km quanh từng phòng."
     if nearby_note:
@@ -180,6 +178,12 @@ async def answer_profile(assistant, question, history, request_id, scope, state)
     else:
         text += "\n\nMình chưa có đủ cơ sở để chọn một phòng nổi bật hơn cho nhu cầu này."
     followup = guidance.followup_question(state)
+    from homespace_ai.application import renter_consultation as consultation
+    context_note, context_question = consultation.parts(advice, state)
+    if context_note:
+        text += "\n\n" + context_note
+    if consultation.source_quotes(state):
+        followup = context_question
     if followup:
         text += "\n\n" + followup
         state = deepcopy(state)
