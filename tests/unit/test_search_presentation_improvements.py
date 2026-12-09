@@ -298,6 +298,12 @@ def test_active_pet_policy_stays_highlighted_on_followup_turn_without_repeating_
         active_fields={"policy.petPolicy.value"},
     )
     assert "| **★ Nuôi thú cưng** | **Cho phép** |" in table
+    dropped = listing_table(
+        [sample], [IDS[0]],
+        context_question="Thôi tăng lên 18 triệu, nhưng bỏ điều kiện nuôi mèo đi, tụi mình không nuôi nữa",
+        active_fields={"category", "rent.monthly_amount"},
+    )
+    assert "Nuôi thú cưng" not in dropped
 
 
 def test_multi_street_exclusion_excludes_both_streets_without_keeping_second_as_positive_filter():

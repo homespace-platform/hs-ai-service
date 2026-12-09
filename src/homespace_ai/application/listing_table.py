@@ -245,8 +245,13 @@ def _context_rows(listings: list[dict[str, Any]], question: str, active_fields: 
     )
     if want_guest:
         rows.append(("Khách qua đêm", [_policy_value(item, "overnightGuestPolicy") for item in listings]))
+    dropping_pet = bool(question and re.search(
+        r"\b(?:bỏ|xóa|không|ko)\s+(?:điều kiện\s+|yêu cầu\s+|cần\s+)?(?:nuôi\s+)?(?:thú cưng|vật nuôi|chó|mèo)|không\s+nuôi\s+nữa",
+        question, re.IGNORECASE,
+    ))
     want_pet = (
-        bool(question and re.search(r"thú cưng|vật nuôi|nuôi (?:chó|mèo|thú)|bé mèo|bé chó", question, re.IGNORECASE))
+        (bool(question and re.search(r"thú cưng|vật nuôi|nuôi (?:chó|mèo|thú)|bé mèo|bé chó", question, re.IGNORECASE))
+         and not dropping_pet)
         or "policy.petPolicy.value" in active
     )
     if want_pet:
