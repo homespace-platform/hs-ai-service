@@ -193,7 +193,7 @@ def missing_basics(state: dict) -> list[str]:
     if not has_scope(state):
         missing.append("LOCATION")
     if "BUDGET" not in opened and not any(c["field"] in {"rent.monthly_amount", "price_amount", "cost.fixed_monthly_total", "cost.estimated_monthly_total"}
-                                           and c.get("strength") == "hard" for c in constraints):
+                                           and (c.get("strength") == "hard" or c.get("op") == "approx") for c in constraints):
         missing.append("BUDGET")
     if "CATEGORY" not in opened and not categories(state):
         missing.append("CATEGORY")
@@ -236,16 +236,16 @@ def followup_question(state: dict) -> str | None:
 
     if broad_city:
         city = location["city"]
-        extras = []
+        items = ["phường/khu vực cụ thể"]
         if "BUDGET" in missing:
-            extras.append("tầm ngân sách")
+            items.append("tầm ngân sách")
         if "CATEGORY" in missing:
-            extras.append("loại hình (phòng trọ, căn hộ hay nhà nguyên căn)")
+            items.append("loại hình (phòng trọ, căn hộ hay nhà nguyên căn)")
         if "OCCUPANTS" in missing:
-            extras.append("số người ở")
-        if extras:
-            tail = " và ".join(extras[:2])
-            questions.append(f"Vì {city} khá rộng, bạn muốn ưu tiên phường/khu vực cụ thể nào và {tail} để mình lọc sát hơn?")
+            items.append("số người ở")
+        if len(items) > 1:
+            joined = ", ".join(items[:-1]) + " và " + items[-1]
+            questions.append(f"Vì {city} khá rộng, bạn muốn ưu tiên {joined} nào để mình lọc sát hơn?")
         else:
             questions.append(f"Vì {city} khá rộng, bạn muốn ưu tiên phường/xã hoặc khu vực cụ thể nào để mình lọc gọn hơn?")
     elif missing:

@@ -694,6 +694,7 @@ class ListingAsk:
                 return any(st in haystack for st in excluded_streets)
             full = [item for item in full if not _on_excluded_street(item)]
         other_area: list[dict[str, Any]] = []
+        approx_far_only = False
         approx_target = self._approx_rent_target(criteria)
         if approx_target is not None:
             if not criteria.get("sort"):
@@ -705,6 +706,8 @@ class ListingAsk:
                 if near and far:
                     full = near
                     other_area = far[:4]
+                elif not near and far:
+                    approx_far_only = True
         listings = [compact_search_listing(item) for item in full]
         if not listings:
             return self._no_results(request_id, persist, criteria, {**result, "total": 0}, changed=len(gone))
@@ -767,6 +770,7 @@ class ListingAsk:
         from homespace_ai.application.search_summary import lines as summary_lines
         evidence["criteriaSummary"] = summary_lines(criteria, self.catalog)
         evidence["hasFuturePlans"] = bool(criteria.get("futurePlans"))
+        evidence["approxFarOnly"] = approx_far_only
         distances = {item["id"]: item["targetDistanceMeters"] for item in listings if item.get("targetDistanceMeters") is not None}
         answer = await self._present(question, history, request_id, "search_listings", evidence, scope, persist, ids=shown_ids,
                                      table_source=full, distances=distances)
@@ -922,9 +926,11 @@ class ListingAsk:
         # Do not depend on the customer repeating "so sánh" or "lập bảng".
         show_table = tool == "search_listings" or len(full) > 1 or bool(full) and wants_table
 
+        active_fields = {c.get("field") for c in (state or {}).get("constraints") or [] if isinstance(c, dict) and c.get("field")}
+
         def table_for(selected: list[str]) -> str:
             rows = [full[value] for value in selected if value in full] or [full[value] for value in ids if value in full]
-            return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types, context_question=question) if show_table else ""
+            return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types, context_question=question, active_fields=active_fields) if show_table else ""
 
         # Every search page (first hit, "xem thêm", refinements) uses the same table. Advice is the only prose path.
         if tool == "search_listings" and not recommend and (
@@ -1230,8 +1236,11 @@ class ListingAsk:
             lines = [f"**{len(listings)} {category_name}** tiếp theo:"]
         else:
             shown = f", dưới đây là {len(listings)} tin" if total > len(listings) else ""
-            match_label = "đáp ứng tiêu chí tìm kiếm hiện tại" if evidence.get("hasFuturePlans") else "khớp đủ tiêu chí"
-            lines = [f"Mình tìm thấy **{total} {category_name}** {match_label}{where}{shown}."]
+            if evidence.get("approxFarOnly"):
+                lines = [f"Hiện chưa có {category_name} nào gần mức giá bạn dự kiến{where}; dưới đây là **{len(listings)} tin** khớp các tiêu chí còn lại."]
+            else:
+                match_label = "đáp ứng tiêu chí tìm kiếm hiện tại" if evidence.get("hasFuturePlans") else "khớp đủ tiêu chí"
+                lines = [f"Mình tìm thấy **{total} {category_name}** {match_label}{where}{shown}."]
             criteria = evidence.get("criteriaSummary", evidence.get("requestedCriteria")) or []
             if criteria:
                 lines.append("**Tiêu chí đang áp dụng:** " + " · ".join(criteria))

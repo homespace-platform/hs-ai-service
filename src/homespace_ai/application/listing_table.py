@@ -210,11 +210,16 @@ def _key_rows(listings: list[dict[str, Any]], distances: dict[str, int]) -> list
     return [(label, [getter(item) for item in listings]) for label, getter in getters]
 
 
-def _context_rows(listings: list[dict[str, Any]], question: str) -> list[Row]:
-    if not question:
+def _context_rows(listings: list[dict[str, Any]], question: str, active_fields: set[str] | None = None) -> list[Row]:
+    active = active_fields or set()
+    if not question and not active:
         return []
     rows: list[Row] = []
-    if re.search(r"về khuya|ca đêm|làm đêm|khuya|nửa đêm|giờ giấc|giờ ra vào|tự do giờ|an ninh|bảo vệ|camera", question, re.IGNORECASE):
+    want_security = (
+        bool(question and re.search(r"về khuya|ca đêm|làm đêm|khuya|nửa đêm|giờ giấc|giờ ra vào|tự do giờ|an ninh|bảo vệ|camera", question, re.IGNORECASE))
+        or bool(active & {"room.access_hours_type", "amenity.SECURITY_24_7", "amenity.CAMERA"})
+    )
+    if want_security:
         access_labels = {"FLEXIBLE": "Tự do", "CURFEW": "Có giờ giới nghiêm", "KEYCARD_24_7": "Thẻ từ 24/7"}
 
         def access_hours(item: dict[str, Any]) -> str:
@@ -234,9 +239,17 @@ def _context_rows(listings: list[dict[str, Any]], question: str) -> list[Row]:
         rows.append(("Giờ ra vào", [access_hours(item) for item in listings]))
         rows.append(("Bảo vệ 24/7", [has_amenity(item, "SECURITY_24_7") for item in listings]))
         rows.append(("Camera", [has_amenity(item, "CAMERA") for item in listings]))
-    if re.search(r"ngủ lại|qua đêm|sang chơi|bạn (?:gái|trai|bè)?.{0,20}(?:ngủ|ở lại)|khách qua đêm", question, re.IGNORECASE):
+    want_guest = (
+        bool(question and re.search(r"ngủ lại|qua đêm|sang chơi|bạn (?:gái|trai|bè)?.{0,20}(?:ngủ|ở lại)|khách qua đêm", question, re.IGNORECASE))
+        or "policy.overnightGuestPolicy.value" in active
+    )
+    if want_guest:
         rows.append(("Khách qua đêm", [_policy_value(item, "overnightGuestPolicy") for item in listings]))
-    if re.search(r"thú cưng|vật nuôi|nuôi (?:chó|mèo|thú)|bé mèo|bé chó", question, re.IGNORECASE):
+    want_pet = (
+        bool(question and re.search(r"thú cưng|vật nuôi|nuôi (?:chó|mèo|thú)|bé mèo|bé chó", question, re.IGNORECASE))
+        or "policy.petPolicy.value" in active
+    )
+    if want_pet:
         rows.append(("Nuôi thú cưng", [_policy_value(item, "petPolicy") for item in listings]))
     return rows
 
@@ -412,7 +425,8 @@ def _image(item: dict[str, Any], name: str) -> str:
 
 def listing_table(listings: list[dict[str, Any]], references: list[str], sections: list[str] | None = None,
                   distances: dict[str, int] | None = None, *, compact: bool = False,
-                  charge_types: set[str] | None = None, context_question: str = "") -> str:
+                  charge_types: set[str] | None = None, context_question: str = "",
+                  active_fields: set[str] | None = None) -> str:
     """Markdown tables, one column per listing (4 per table), headed by the selectionScope position.
 
     The header links to the public listing and the first row is its cover image, so the table replaces cards.
@@ -427,7 +441,7 @@ def listing_table(listings: list[dict[str, Any]], references: list[str], section
         highlighted: set[str] = set()
     else:
         key_rows = _key_rows(listings, distances or {})
-        context_rows = _context_rows(listings, context_question)
+        context_rows = _context_rows(listings, context_question, active_fields)
         highlighted = {label for label, _ in context_rows}
         if context_rows:
             # Place highlighted contextual criteria right after Giá thuê so they stand out immediately.

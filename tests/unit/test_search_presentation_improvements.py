@@ -277,6 +277,29 @@ def test_colloquial_occupants_and_narrowing_followup_questions():
     }
     assert guidance.followup_question(complete) is None
 
+    approx_complete = rs.empty_state() | {
+        "location": {"wardId": "24076", "ward": "Phường Hạnh Thông", "cityId": "12", "city": "Thành phố Hồ Chí Minh"},
+        "context": {"occupants": 3},
+        "constraints": [c("rent.monthly_amount", "approx", "8000000", "preference"), c("category", "eq", "APARTMENT")],
+    }
+    assert guidance.followup_question(approx_complete) is None
+    assert "và tầm ngân sách và" not in q_broad
+
+
+def test_active_pet_policy_stays_highlighted_on_followup_turn_without_repeating_pet_words():
+    from homespace_ai.application.listing_table import listing_table
+    sample = room(
+        IDS[0],
+        policies=[{"code": "petPolicy", "label": "Nuôi thú cưng", "value": "ALLOWED"}],
+    )
+    table = listing_table(
+        [sample], [IDS[0]],
+        context_question="phường hạnh thông, 3 người ở",
+        active_fields={"policy.petPolicy.value"},
+    )
+    assert "| **★ Nuôi thú cưng** | **Cho phép** |" in table
+
+
 
 
 
