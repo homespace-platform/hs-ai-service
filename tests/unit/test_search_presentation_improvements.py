@@ -300,6 +300,15 @@ def test_active_pet_policy_stays_highlighted_on_followup_turn_without_repeating_
     assert "| **★ Nuôi thú cưng** | **Cho phép** |" in table
 
 
+def test_multi_street_exclusion_excludes_both_streets_without_keeping_second_as_positive_filter():
+    from homespace_ai.application.listing_street import excluded_street_mentions
+    q = "Tìm phòng trọ hoặc căn hộ ở phường Gò Vấp, TP.HCM, giá từ 4 đến 7 triệu, nhưng tránh đường Quang Trung và đường Nguyễn Oanh ra"
+    assert excluded_street_mentions(q) == ["Quang Trung", "Nguyễn Oanh"]
+    update = normalize(q, search(c("street", "contains", "Nguyễn Oanh"), ward="Gò Vấp", city="HCM").arguments, CAT, None, TODAY)
+    assert not any(item["field"] == "street" for item in update["constraints"])
+
+
+
 
 
 

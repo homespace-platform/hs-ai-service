@@ -9,7 +9,8 @@ _END = re.compile(
     r"[,;!?\n]|\b(?:cho\s+(?:\d+|mot|hai|ba|bon|nam)\s+nguoi|gia|ngan sach|duoi|tren|toi da|"
     r"it nhat|tu\s+\d|tam|khoang|phuong|xa|quan|huyen|thanh pho|tp\.?\s|tinh|hcm|tphcm|"
     r"(?:tai|o)\s+(?=(?:phuong|xa|tp|thanh pho|tinh|hcm|tphcm)\b)|"
-    r"co\s+(?:wc|ban cong|thang may|bep|noi that)|khong\s+(?:chung|noi that)|va\s+(?:gia|co|cho))\b")
+    r"co\s+(?:wc|ban cong|thang may|bep|noi that)|khong\s+(?:chung|noi that)|"
+    r"va\s+(?:gia|co|cho)|(?:va|hoac|hay|voi)\s+(?:duong|d\.))\b")
 
 
 _EXCLUDE_PREFIX = re.compile(
@@ -44,12 +45,19 @@ def street_mentions(question: str) -> list[tuple[str, int, int]]:
 
 
 def excluded_street_mentions(question: str) -> list[str]:
-    """Return street names explicitly excluded by 'tránh đường X ra', 'không ở đường X', etc."""
+    """Return street names explicitly excluded by 'tránh đường X và đường Y ra', 'không ở đường X', etc."""
     text = unicodedata.normalize("NFC", question)
     excluded = []
-    for name, start, _ in street_mentions(text):
-        if _EXCLUDE_PREFIX.search(fold_text(text[:start])):
+    last_excluded_end: int | None = None
+    for name, start, end in street_mentions(text):
+        direct = bool(_EXCLUDE_PREFIX.search(fold_text(text[:start])))
+        chained = (last_excluded_end is not None
+                   and bool(re.match(r"^\s*(?:va|hoac|hay|voi|,)\s*$", fold_text(text[last_excluded_end:start]))))
+        if direct or chained:
             excluded.append(name)
+            last_excluded_end = end
+        else:
+            last_excluded_end = None
     return excluded
 
 
