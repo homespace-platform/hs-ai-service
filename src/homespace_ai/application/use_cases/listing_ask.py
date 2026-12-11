@@ -30,8 +30,9 @@ from homespace_ai.application.vietnamese_text import VietnamesePattern, fold_tex
 from homespace_ai.application.listing_location import LocationClarification, catalog as admin_catalog, resolve_location_filters, recover_location_query
 from homespace_ai.application.listing_evidence import compact_search_listing
 from homespace_ai.application.listing_limits import max_results, requested_count, search_limit
-from homespace_ai.application.listing_table import (SHOW_REQUEST, TABLE_REQUEST, listing_link_line, listing_table,
-                                                    requested_sections, section_labels, strip_images, strip_tables)
+from homespace_ai.application.listing_table import (SHOW_REQUEST, TABLE_REQUEST, listing_link_line,
+                                                    listing_summary_list, listing_table, requested_sections,
+                                                    section_labels, strip_images, strip_tables)
 from homespace_ai.application.nearby_listing_advice import NEARBY_INTENT, answer_nearby
 from homespace_ai.application import renter_search_state as rs
 from homespace_ai.application.renter_criteria import normalize, boundary_policy
@@ -771,6 +772,7 @@ class ListingAsk:
         evidence["criteriaSummary"] = summary_lines(criteria, self.catalog)
         evidence["hasFuturePlans"] = bool(criteria.get("futurePlans"))
         evidence["approxFarOnly"] = approx_far_only
+        evidence["addedFields"] = self._added_fields(self._base, criteria)
         distances = {item["id"]: item["targetDistanceMeters"] for item in listings if item.get("targetDistanceMeters") is not None}
         answer = await self._present(question, history, request_id, "search_listings", evidence, scope, persist, ids=shown_ids,
                                      table_source=full, distances=distances)
@@ -839,7 +841,8 @@ class ListingAsk:
                     answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
                         "fields": [reason["field"] for reason in main["reasons"]]}
                 elif advice and value_advice.preferred_monthly_rent(criteria) is not None:
-                    answer.answer += "\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; bảng trên vẫn cho thấy giá từng tin để bạn cân nhắc."
+                    ref_noun = "bảng trên" if "| Tiêu chí |" in answer.answer else "danh sách trên"
+                    answer.answer += f"\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; {ref_noun} vẫn cho thấy giá từng tin để bạn cân nhắc."
                 if suggestion:
                     answer.answer += "\n\n" + value_advice.render(suggestion, displayed, boundary)
                     persist = rs.record_boundary(persist, suggestion["listingId"])
@@ -922,21 +925,37 @@ class ListingAsk:
         from homespace_ai.application.listing_table import only_charge_types
         charge_types = only_charge_types(question)
         answer_meta = AnswerContext("LISTING", "SEARCH" if tool == "search_listings" else focus, sections, references).metadata()
-        # Multiple results are always tabular, including persona/advice follow-ups.
-        # Do not depend on the customer repeating "so sánh" or "lập bảng".
-        show_table = tool == "search_listings" or len(full) > 1 or bool(full) and wants_table
+        # Multiple results are always tabular on follow-up comparisons/advice; for follow-up
+        # searches, only render a fresh full table when the result set changed substantially.
+        more_search = bool(evidence.get("moreResults") or MORE_PAGE.search(question))
+        if tool == "search_listings":
+            show_table = self._should_render_search_table(
+                ids, scope, more=more_search, wants_table=wants_table, sections=sections,
+            )
+        else:
+            show_table = len(full) > 1 or bool(full) and wants_table
 
         active_fields = {c.get("field") for c in (state or {}).get("constraints") or [] if isinstance(c, dict) and c.get("field")}
+        added_fields = set(evidence.get("addedFields") or ())
 
         def table_for(selected: list[str]) -> str:
             rows = [full[value] for value in selected if value in full] or [full[value] for value in ids if value in full]
             return listing_table(rows, references, sections, distances, compact=tool != "search_listings" and bool(sections), charge_types=charge_types, context_question=question, active_fields=active_fields) if show_table else ""
 
-        # Every search page (first hit, "xem thêm", refinements) uses the same table. Advice is the only prose path.
+        def summary_for(selected: list[str]) -> str:
+            rows = [full[value] for value in selected if value in full] or [full[value] for value in ids if value in full]
+            return listing_summary_list(
+                rows, references, previous_scope=scope, distances=distances,
+                context_question=question, active_fields=active_fields, added_fields=added_fields,
+            )
+
+        # Every search page (first hit, "xem thêm", refinements) uses deterministic presentation;
+        # follow-up refinements with little/no result change use concise links instead of repeating the full table.
         if tool == "search_listings" and not recommend and (
                 evidence.get("moreResults") or MORE_PAGE.search(question) or not ADVICE_REQUEST.search(question)):
-            return AskResult(answer=self._browse_answer(question, evidence, table_for(ids)), status="ANSWERED",
-                             citations=[], request_id=request_id, listing_context=result_context, listing_ids=ids)
+            body = table_for(ids) if show_table else summary_for(ids)
+            return AskResult(answer=self._browse_answer(question, evidence, body, compact_links=not show_table, previous_scope=scope),
+                             status="ANSWERED", citations=[], request_id=request_id, listing_context=result_context, listing_ids=ids)
         if tool != "search_listings" and show_table:
             evidence["tableRendered"] = section_labels(sections) or ["Thông tin chính"]
             return AskResult(answer=self._table_answer(sections, len(full), table_for(ids)), status="ANSWERED",
@@ -947,6 +966,8 @@ class ListingAsk:
                 parking_answer = count_notice + '\n' + parking_answer
             if show_table:
                 parking_answer += "\n\n" + table_for(ids)
+            elif tool == "search_listings":
+                parking_answer += "\n\n" + summary_for(ids)
             return AskResult(answer=parking_answer, status="ANSWERED", citations=[], request_id=request_id,
                              listing_context=result_context, listing_ids=ids)
         if show_table:
@@ -974,6 +995,8 @@ class ListingAsk:
                              status="GENERATION_UNAVAILABLE", citations=[], request_id=request_id, listing_context=result_context)
         if show_table:
             raw += "\n\n" + table_for(selected_ids)
+        elif tool == "search_listings":
+            raw += "\n\n" + summary_for(selected_ids or ids)
         if count_notice:
             raw = count_notice + '\n' + raw
         return AskResult(answer=raw.strip(), status="ANSWERED", citations=[], request_id=request_id,
@@ -1218,7 +1241,50 @@ class ListingAsk:
             return None
 
     @staticmethod
-    def _browse_answer(question: str, evidence: dict[str, Any], table: str = "") -> str:
+    def _should_render_search_table(
+        ids: list[str], scope: list[str], *, more: bool, wants_table: bool, sections: list[str],
+    ) -> bool:
+        """Render a full comparison table on initial/paginated/explicit-table searches or substantial result changes."""
+        if not scope or more or wants_table or sections:
+            return True
+        if len(ids) < 2:
+            return False
+        prev = set(scope)
+        new_count = sum(1 for item_id in ids if item_id not in prev)
+        return new_count >= 2 and new_count * 2 >= len(ids)
+
+    @staticmethod
+    def _added_fields(previous: dict[str, Any] | None, current: dict[str, Any]) -> list[str]:
+        """Constraint or context fields newly introduced/updated on this turn (for compact link highlights)."""
+        prev_constraints = {
+            (c.get("field"), c.get("op"), str(c.get("value")))
+            for c in (previous or {}).get("constraints") or []
+            if isinstance(c, dict) and c.get("field")
+        }
+        added: list[str] = []
+        for c in current.get("constraints") or []:
+            if not isinstance(c, dict) or not c.get("field"):
+                continue
+            sig = (c.get("field"), c.get("op"), str(c.get("value")))
+            if sig not in prev_constraints and c["field"] not in added:
+                added.append(c["field"])
+        prev_ctx = (previous or {}).get("context") or {}
+        curr_ctx = current.get("context") or {}
+        ctx_map = {"motorbikes": "room.max_vehicles", "cars": "max_car_count", "occupants": "room.max_occupants"}
+        for key, field in ctx_map.items():
+            if curr_ctx.get(key) is not None and curr_ctx.get(key) != prev_ctx.get(key) and field not in added:
+                added.append(field)
+        return added
+
+    @staticmethod
+    def _browse_answer(
+        question: str,
+        evidence: dict[str, Any],
+        table: str = "",
+        *,
+        compact_links: bool = False,
+        previous_scope: list[str] | None = None,
+    ) -> str:
         listings = evidence["listings"]
         first = listings[0]
         categories = {item.get("category") for item in listings}
@@ -1238,6 +1304,26 @@ class ListingAsk:
             shown = f", dưới đây là {len(listings)} tin" if total > len(listings) else ""
             if evidence.get("approxFarOnly"):
                 lines = [f"Hiện chưa có {category_name} nào gần mức giá bạn dự kiến{where}; dưới đây là **{len(listings)} tin** khớp các tiêu chí còn lại."]
+            elif compact_links and previous_scope:
+                match_label = "đáp ứng tiêu chí tìm kiếm hiện tại" if evidence.get("hasFuturePlans") else "khớp đủ tiêu chí mới"
+                prev_set = set(previous_scope)
+                curr_ids = [item["id"] for item in listings]
+                kept_count = sum(1 for item_id in curr_ids if item_id in prev_set)
+                new_count = len(curr_ids) - kept_count
+                extra_total = f" (tổng cộng **{total} tin**)" if total > len(listings) else ""
+                ward_phrase = f" tại {ward}" if ward and not target and not keyword else ""
+                if new_count == 0 and set(curr_ids) == prev_set:
+                    if len(listings) == 1:
+                        cap = category_name[0].upper() + category_name[1:]
+                        lines = [f"**{cap}** vừa xem{ward_phrase} vẫn {match_label}{extra_total}."]
+                    else:
+                        lines = [f"Cả **{len(listings)} {category_name}** vừa xem{ward_phrase} vẫn {match_label}{extra_total}."]
+                elif new_count == 0:
+                    lines = [f"Trong các tin vừa xem, còn **{len(listings)} {category_name}**{ward_phrase} {match_label}{extra_total}."]
+                elif kept_count > 0:
+                    lines = [f"Có **{kept_count} tin** giữ lại từ nhóm vừa xem và **{new_count} tin mới**{ward_phrase} {match_label}{extra_total}."]
+                else:
+                    lines = [f"Mình tìm thấy **{total} {category_name}** {match_label}{where}{shown}."]
             else:
                 match_label = "đáp ứng tiêu chí tìm kiếm hiện tại" if evidence.get("hasFuturePlans") else "khớp đủ tiêu chí"
                 lines = [f"Mình tìm thấy **{total} {category_name}** {match_label}{where}{shown}."]
@@ -1267,7 +1353,7 @@ class ListingAsk:
         if other_area:
             block = ["**Các tin khác cùng khu vực (chưa đáp ứng đủ tiêu chí):**"] + [listing_link_line(item) for item in other_area[:4]]
             lines.append("\n".join(block))
-        if not more:
+        if not more and not compact_links:
             lines.append(TABLE_HINT)
         return "\n\n".join(lines)
 

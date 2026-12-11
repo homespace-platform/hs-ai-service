@@ -420,6 +420,114 @@ def listing_link_line(item: dict[str, Any]) -> str:
     return f"- {link}" + (f" — {' · '.join(parts)}" if parts else "")
 
 
+def _field_highlight(item: dict[str, Any], field: str) -> str | None:
+    detail = _detail(item)
+    cat = item.get("category")
+    if field in {"room.max_vehicles", "room.parking_policy", "max_motorbike_count", "amenity.PARKING"} or field.startswith("charge.MOTORBIKE_PARKING"):
+        val = _parking(item)
+        return f"Gửi xe máy: {val}" if val not in {ABSENT, UNKNOWN} else None
+    if field in {"max_car_count", "house.has_garage"} or field.startswith("charge.CAR_PARKING"):
+        if cat == "HOUSE" and detail.get("hasGarage") is not None:
+            return f"Gara ô tô: {_yes(detail.get('hasGarage'))}"
+        count = item.get("maxCarCount")
+        if isinstance(count, int) and not isinstance(count, bool) and count > 0:
+            return f"Ô tô: Tối đa {count} xe"
+        return None
+    if field == "room.restroom_type" and cat == "ROOM":
+        val = SIDE.get(detail.get("restroomType"))
+        return f"WC: {val}" if val else None
+    if field == "room.kitchen_type" and cat == "ROOM":
+        val = SIDE.get(detail.get("kitchenType"))
+        return f"Bếp: {val}" if val else None
+    if field == "room.balcony_type" and cat == "ROOM":
+        val = SIDE.get(detail.get("balconyType"))
+        return f"Ban công: {val}" if val else None
+    if field == "room.has_window" and cat == "ROOM" and detail.get("hasWindow") is not None:
+        return f"Cửa sổ: {_yes(detail.get('hasWindow'))}"
+    if field == "room.has_mezzanine" and cat == "ROOM" and detail.get("hasMezzanine") is not None:
+        return f"Gác lửng: {_yes(detail.get('hasMezzanine'))}"
+    if field.endswith(".furnishing_status") or field == "furnishing_status":
+        val = FURNISHING.get(detail.get("furnishingStatus"))
+        return f"Nội thất: {val}" if val else None
+    if field.endswith(".max_occupants") or field == "max_occupants":
+        val = _occupants(item)
+        return f"Tối đa: {val}" if val != UNKNOWN else None
+    if field == "available_from":
+        val = _available(item)
+        return f"Có thể nhận: {val}" if val != UNKNOWN else None
+    if field.startswith("amenity."):
+        code = field.partition(".")[2]
+        match = next((row for row in item.get("amenities") or [] if row.get("code") == code), None)
+        if match:
+            return f"{match.get('name') or code}: Có"
+    if field.startswith("policy."):
+        code = field.split(".")[1]
+        val = _policy_value(item, code)
+        if val not in {ABSENT, UNKNOWN}:
+            row = next((r for r in item.get("policies") or [] if r.get("code") == code), None)
+            label = (row or {}).get("label") or code
+            return f"{label}: {val}"
+    return None
+
+
+def listing_summary_list(
+    listings: list[dict[str, Any]],
+    references: list[str],
+    *,
+    previous_scope: list[str] | None = None,
+    distances: dict[str, int] | None = None,
+    context_question: str = "",
+    active_fields: set[str] | None = None,
+    added_fields: set[str] | None = None,
+) -> str:
+    """Compact bullet list with clickable links for follow-up searches that changed little."""
+    if not listings:
+        return ""
+    prev = set(previous_scope or [])
+    has_kept = any(item["id"] in prev for item in listings)
+    categories = {item.get("category") for item in listings}
+    noun = COLUMN.get(next(iter(categories)), "Tin") if len(categories) == 1 else "Tin"
+    lines: list[str] = []
+    for index, item in enumerate(listings, 1):
+        identifier = str(item.get("id") or "")
+        pos = references.index(identifier) + 1 if identifier in references else index
+        is_new = bool(prev) and identifier not in prev
+        label = f"{noun} {pos} (mới)" if is_new and has_kept else f"{noun} {pos}"
+        title = _title(item)
+        link = f"[{title}](/rent/{identifier})" if LISTING_ID.match(identifier) else title
+        parts: list[str] = [p for p in (_price(item), _area(item)) if p and p != UNKNOWN]
+        if distances and identifier in distances:
+            parts.append(f"cách {distances[identifier]:,} m".replace(",", "."))
+        highlights: list[str] = []
+        for row_label, values in _context_rows([item], context_question, active_fields):
+            val = values[0] if values else UNKNOWN
+            if val not in {ABSENT, UNKNOWN}:
+                entry = f"{row_label}: {val}"
+                if entry not in highlights:
+                    highlights.append(entry)
+        for field in sorted(added_fields or set()):
+            hl = _field_highlight(item, field)
+            if hl and hl not in highlights:
+                highlights.append(hl)
+        if is_new or not prev:
+            detail = _detail(item)
+            if item.get("category") == "ROOM":
+                wc = SIDE.get(detail.get("restroomType"))
+                if wc and not any(h.startswith("WC:") for h in highlights):
+                    highlights.append(f"WC: {wc}")
+            elif item.get("category") in {"APARTMENT", "HOUSE"}:
+                beds = _count(detail.get("bedroomCount"))
+                if beds != UNKNOWN:
+                    highlights.append(f"{beds} PN")
+            furn = FURNISHING.get(detail.get("furnishingStatus"))
+            if furn and not any(h.startswith("Nội thất:") for h in highlights):
+                highlights.append(f"Nội thất: {furn}")
+        all_parts = parts + highlights[:4]
+        suffix = f" — {' · '.join(all_parts)}" if all_parts else ""
+        lines.append(f"- **{label}:** {link}{suffix}")
+    return "\n".join(lines)
+
+
 def _image(item: dict[str, Any], name: str) -> str:
     url = cover_url(item)
     if not url:

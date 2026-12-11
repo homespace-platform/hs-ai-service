@@ -27,11 +27,12 @@ async def test_place_search_starts_immediately_then_retains_target_for_refinemen
     a.tools.places={query:[TARGET]}
     chat=Conversation(a)
     result=await chat.ask("Tôi cần tìm phòng trọ gần Đại học công nghiệp HCM")
-    assert len(a.tools.payloads)==1 and result.status=="ANSWERED"
+    assert len(a.tools.payloads)==1 and result.status=="ANSWERED" and "| Tiêu chí |" in result.answer
     assert result.listing_context["searchState"]["target"]["placeId"]==TARGET["placeId"]
     a.planner.plan_result=search(c("rent.monthly_amount","lt",4000000),context={"occupants":3})
     result=await chat.ask("Cho 3 người, tiền thuê dưới 4 triệu, cho mình xem 4 phòng")
-    assert "| Tiêu chí |" in result.answer and result.listing_ids==IDS[:4]
+    assert result.listing_ids==IDS[:4] and "| Tiêu chí |" not in result.answer
+    assert f"(/rent/{IDS[0]})" in result.answer and "vẫn khớp đủ tiêu chí mới" in result.answer
     assert a.tools.payloads[-1]["nearbyAll"]==[{"placeId":TARGET["placeId"],"radiusMeters":2000}]
     assert a.tools.payloads[-1]["context"]["occupants"]==3
     assert not a.tools.nearby_calls and "keyword" not in a.tools.payloads[-1]

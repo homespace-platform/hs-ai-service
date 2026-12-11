@@ -314,6 +314,73 @@ def test_multi_street_exclusion_excludes_both_streets_without_keeping_second_as_
     assert not any(item["field"] == "street" for item in update["constraints"])
 
 
+@pytest.mark.asyncio
+async def test_followup_search_with_identical_single_room_uses_compact_link_instead_of_repeating_table():
+    assistant = make_assistant(
+        search(c("category", "eq", "ROOM"), c("rent.monthly_amount", "lt", "4000000"), ward="Gò Vấp", city="HCM"),
+        ids=IDS[:1],
+    )
+    assistant.tools.details[IDS[0]] = room(
+        IDS[0],
+        title="DEMO Phòng trọ 30 m²",
+        pricing={"amount": 3900000, "currency": "VND", "unit": "ROOM_MONTH"},
+        areaM2=30,
+        roomDetail={"maxOccupants": 3, "maxVehicles": 2, "parkingPolicy": "FREE", "restroomType": "PRIVATE"},
+    )
+    chat = Conversation(assistant)
+    first = await chat.ask("Tìm phòng trọ phường Gò Vấp HCM dưới 4 triệu cho 3 người")
+    assert "| Tiêu chí |" in first.answer
+
+    assistant.planner.plan_result = search(c("room.max_vehicles", "gte", "2"), context={"motorbikes": 2})
+    second = await chat.ask("Mình đi 2 xe máy.")
+    assert second.listing_ids == IDS[:1]
+    assert "| Tiêu chí |" not in second.answer
+    assert "Bấm tên hoặc ảnh" not in second.answer
+    assert f"[DEMO Phòng trọ 30 m²](/rent/{IDS[0]})" in second.answer
+    assert "vẫn khớp đủ tiêu chí mới" in second.answer
+    assert "Gửi xe máy: Tối đa 2 xe; không thu phí riêng" in second.answer
+
+
+@pytest.mark.asyncio
+async def test_followup_search_renders_links_for_small_changes_and_table_only_for_substantial_changes():
+    assistant = make_assistant(search(c("category", "eq", "ROOM"), ward="Gò Vấp", city="HCM"), ids=IDS[:4])
+    for idx, identifier in enumerate(IDS[:7], 1):
+        assistant.tools.details[identifier] = room(
+            identifier,
+            title=f"Phòng số {idx}",
+            roomDetail={"maxOccupants": 3, "maxVehicles": 2, "parkingPolicy": "FREE", "restroomType": "PRIVATE", "furnishingStatus": "BASIC"},
+        )
+    chat = Conversation(assistant)
+    first = await chat.ask("Tìm phòng trọ phường Gò Vấp HCM dưới 4 triệu")
+    assert "| Tiêu chí |" in first.answer and first.listing_ids == IDS[:4]
+
+    # Narrowed subset (4 -> 2 same rooms): compact links, no table.
+    assistant.tools.ids = IDS[:2]
+    assistant.planner.plan_result = search(c("room.max_vehicles", "gte", "2"))
+    narrowed = await chat.ask("Mình đi 2 xe máy")
+    assert "| Tiêu chí |" not in narrowed.answer and narrowed.listing_ids == IDS[:2]
+    assert "Trong các tin vừa xem, còn **2 phòng trọ**" in narrowed.answer
+    assert f"[Phòng số 1](/rent/{IDS[0]})" in narrowed.answer and f"[Phòng số 2](/rent/{IDS[1]})" in narrowed.answer
+
+    # Small swap (2 same + 1 new room = 33% new): compact links with (mới) badge, no table.
+    assistant.tools.ids = [IDS[0], IDS[1], IDS[4]]
+    assistant.planner.plan_result = search(c("rent.monthly_amount", "lte", "4500000"))
+    small_swap = await chat.ask("Tăng ngân sách lên 4,5 triệu")
+    assert "| Tiêu chí |" not in small_swap.answer and small_swap.listing_ids == [IDS[0], IDS[1], IDS[4]]
+    assert "(mới)" in small_swap.answer and f"[Phòng số 5](/rent/{IDS[4]})" in small_swap.answer
+
+    # Substantial change (1 same + 3 new rooms = 75% new): full comparison table again.
+    assistant.tools.ids = [IDS[0], IDS[4], IDS[5], IDS[6]]
+    assistant.planner.plan_result = search(c("rent.monthly_amount", "lte", "6000000"))
+    big_change = await chat.ask("Tăng ngân sách lên 6 triệu")
+    assert "| Tiêu chí |" in big_change.answer and big_change.listing_ids == [IDS[0], IDS[4], IDS[5], IDS[6]]
+
+    # Explicit table request on unchanged follow-up still renders the comparison table.
+    assistant.planner.plan_result = search(c("room.restroom_type", "eq", "PRIVATE"))
+    explicit = await chat.ask("Lọc WC riêng rồi lập bảng so sánh")
+    assert "| Tiêu chí |" in explicit.answer
+
+
 
 
 
