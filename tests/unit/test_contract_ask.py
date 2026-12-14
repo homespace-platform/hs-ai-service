@@ -350,6 +350,34 @@ def rag_result(status="ANSWERED", citations=None):
                      if citations is None else citations, request_id="x")
 
 
+@pytest.mark.parametrize("question,topic", [
+    ("Hợp đồng của tôi, cách báo tiền mặt ra sao?", "tiền mặt"),
+    ("Hợp đồng của tôi khiếu nại hóa đơn thì quy trình thế nào?", "cộng nợ"),
+    ("Hợp đồng của tôi ký cọc rồi, làm sao lấy file PDF?", "email"),
+    ("Hợp đồng của tôi muốn tự quản lý thì làm sao?", "hợp đồng giấy"),
+    ("Hợp đồng của tôi nếu thắng khiếu nại thì quy trình thế nào?", "bên thắng"),
+])
+def test_rental_guidance_keeps_topic_without_personal_context(question, topic):
+    asked = []
+
+    async def rag(text):
+        asked.append(text)
+        return rag_result()
+
+    ask, _, _ = make({}, rag=rag)
+    assert classify(question, []).kind == "CONTRACT_AND_RAG"
+    run(ask._combine(question, "Dữ liệu riêng", {"meta": META}, [], {}, "r1"))
+    assert topic in asked[0].lower() and "của tôi" not in asked[0].lower()
+
+
+def test_recent_contract_cash_question_includes_guidance():
+    question = "Nếu khách trả tiền mặt thì xác nhận thế nào?"
+    history = [assistant(make_context([C1], ["HD-1"]))]
+    assert classify(question, history).kind == "CONTRACT_AND_RAG"
+    assert classify(question, []) is None
+    assert any(p.name == "get_contract_financial_summary" for p in ContractAsk._topic_plans(question, C1))
+
+
 def test_combined_answer_separates_personal_facts_from_general_guidance():
     asked = []
 

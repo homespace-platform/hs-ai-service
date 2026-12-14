@@ -43,7 +43,7 @@ WORD_ORDINAL = re.compile(
 DEMONSTRATIVE = re.compile(r"hợp đồng (?:đó|này|kia|ấy)|\b(?:nó|cái đó|cái này)\b|phụ lục (?:đó|này)", re.IGNORECASE)
 FOLLOWUP_TOPIC = re.compile(
     r"nội thất|trang thiết bị|tiện ích|giá|tiền thuê|phí|điện|nước|cọc|hóa đơn|hoá đơn|gia hạn|hết hạn|"
-    r"ngày|kỳ|thanh toán|còn bao lâu|đã ký|chấm dứt|phụ lục|điều khoản|chính sách|hoàn|biên bản|bàn giao|nhận nhà|tiếp tục ký|khiếu nại", re.IGNORECASE)
+    r"ngày|kỳ|thanh toán|tiền mặt|tự quản lý|còn bao lâu|đã ký|chấm dứt|phụ lục|điều khoản|chính sách|hoàn|biên bản|bàn giao|nhận nhà|tiếp tục ký|khiếu nại", re.IGNORECASE)
 
 _WORDS = {"nhất": 1, "đầu tiên": 1, "đầu": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5,
           "cuối cùng": -1, "cuối": -1}
@@ -112,7 +112,7 @@ def classify(question: str, history: History) -> Route | None:
     if context and not LISTING_ORDINAL.search(q) and (
             explicit or (immediate and (DEMONSTRATIVE.search(q) or FOLLOWUP_TOPIC.search(q)))):
         # A follow-up about an already shown contract. Questions that are purely 'how do I' still add RAG.
-        return Route("CONTRACT_AND_RAG" if GENERIC.search(q) and re.search(r"gia hạn|ký|chấm dứt|hoàn", q, re.IGNORECASE)
+        return Route("CONTRACT_AND_RAG" if GENERIC.search(q) and re.search(r"gia hạn|ký|chấm dứt|hoàn|tiền mặt|khiếu nại|quản lý|hóa đơn", q, re.IGNORECASE)
                      else "CONTRACT", follow_up=True)
     if not DOMAIN.search(q):
         return None

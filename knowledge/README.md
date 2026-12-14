@@ -92,6 +92,18 @@ Khách chưa đăng nhập không dùng được nguồn Hợp đồng và Lịc
 
 ## Bộ câu hỏi kiểm thử tính năng RAG
 
+### Kiểm tra truy xuất hướng dẫn thanh toán trên máy có sẵn E5
+
+Chạy tại thư mục gốc của AI Service bằng PowerShell với bản E5 đã lưu trong `models_cache`.
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+$env:OMP_NUM_THREADS = "2"
+uv run --offline python -m pytest tests/eval/test_rental_retrieval_offline.py -q -rs
+```
+
+Kiểm tra này dùng tokenizer và embedding E5 cục bộ, so sánh cosine trên các đoạn công khai và xếp hạng theo bộ truy xuất của HomeSpace. Khi thiếu mô hình, pytest báo bỏ qua. Kiểm tra không gọi LLM, tìm kiếm toàn văn PostgreSQL hay dữ liệu thật. Trước khi nạp tài liệu, đối chiếu bản Admin đã sửa. Sau khi nạp, kiểm tra phiên bản đang hoạt động và thử cả hai vai với câu hỏi về tiền mặt, hoàn cọc, khiếu nại, dừng hóa đơn và email PDF.
+
 Dưới đây là các câu hỏi mẫu chuẩn hóa dùng để đánh giá chất lượng phản hồi, khả năng trích dẫn nguồn và ranh giới an toàn của AI Agent:
 
 ### 1. Giới thiệu & Tổng quan nền tảng (`01-homespace-overview.md`)

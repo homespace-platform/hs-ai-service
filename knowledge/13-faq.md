@@ -113,7 +113,7 @@ Chưa. Yêu cầu gia hạn được chủ nhà duyệt chỉ tạo thỏa thu�
 
 ## Tôi muốn thuê phòng này thì phải làm gì?
 
-Mở trang chi tiết tin, đặt lịch xem nhà nếu muốn xem trước, rồi bấm "Yêu cầu thuê nhà". Bạn cần hồ sơ đầy đủ và đã xác minh CCCD. Sau khi chủ nhà chấp thuận, chuyển khoản cọc và gửi chứng từ, ký hợp đồng cọc và hợp đồng thuê bằng VNPT SmartCA. Từng nút bấm ở từng bước có trong "Hướng dẫn từng bước dành cho người thuê".
+Mở trang chi tiết tin, đặt lịch xem nhà nếu muốn xem trước, rồi bấm "Yêu cầu thuê nhà". Bạn cần hồ sơ đầy đủ và đã xác minh CCCD. Sau khi chủ nhà chấp thuận, thanh toán theo hồ sơ bằng tiền mặt hoặc chuyển khoản có chứng từ. Ký hợp đồng cọc nếu có và hợp đồng thuê bằng VNPT SmartCA. Từng nút bấm ở từng bước có trong "Hướng dẫn từng bước dành cho người thuê".
 
 ## VNPT SmartCA là gì, tôi có bắt buộc phải có không?
 

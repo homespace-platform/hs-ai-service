@@ -27,7 +27,7 @@ HomeSpace không có thủ tục đăng ký riêng cho chủ nhà. Mọi tài kh
 3. Chọn mục đích: "Nhận thanh toán tiền thuê" và/hoặc "Nhận hoàn tiền cọc", rồi bấm "Lưu tài khoản".
 4. Có thể "Đặt làm tài khoản mặc định nhận thanh toán" hoặc "Đặt làm tài khoản mặc định nhận hoàn tiền".
 
-Bạn cần có tài khoản nhận tiền mặc định trước khi chấp thuận yêu cầu thuê; nếu chưa có, hệ thống báo "Bạn cần thiết lập tài khoản nhận tiền mặc định trước khi chấp nhận yêu cầu thuê." kèm nút "Cài đặt tài khoản". Tiền thuê và tiền cọc được người thuê chuyển khoản trực tiếp vào tài khoản của bạn; HomeSpace không giữ tiền.
+Bạn cần có tài khoản nhận tiền mặc định trước khi chấp thuận yêu cầu thuê; nếu chưa có, hệ thống báo "Bạn cần thiết lập tài khoản nhận tiền mặc định trước khi chấp nhận yêu cầu thuê." kèm nút "Cài đặt tài khoản". Tiền thuê và tiền cọc được người thuê trả trực tiếp bằng tiền mặt hoặc chuyển khoản. Dù chọn tiền mặt vẫn cần tài khoản mặc định. HomeSpace không giữ tiền.
 
 ## Menu của chủ nhà gồm những mục nào?
 
@@ -35,7 +35,7 @@ Trong "Bảng điều khiển" vai trò "Người cho thuê": "Dashboard", "Phâ
 
 ## Trang Dashboard của chủ nhà cho biết gì?
 
-Trang "Dashboard" tổng hợp theo tháng ("Tháng báo cáo"): "Phòng đang thuê", "Tin đang đăng", "Khoản quá hạn", "Việc cần làm", "Thu tiền trong tháng" (dự kiến thu, đã nhận, chờ xác nhận chuyển khoản, khoản bị từ chối, tiền cần hoàn), "Hợp đồng và quyết toán" (lần ký cần kiểm tra, thỏa thuận cọc chờ ký, hết hạn chưa quyết toán), "Phòng và tin đăng" (phòng trống, đang thuê, tin bị từ chối, tin vi phạm, tin đã ẩn), "Khách và lịch xem", "Gói hội viên" (lượt đăng còn lại, hạn gói) và "Khiếu nại cần theo dõi". "Phân tích & Báo cáo" cho số liệu phân tích theo thời gian.
+Trang "Dashboard" tổng hợp theo tháng ("Tháng báo cáo"): "Phòng đang thuê", "Tin đang đăng", "Khoản quá hạn", "Việc cần làm", "Thu tiền trong tháng" (dự kiến thu, đã nhận, chờ xác nhận thanh toán, khoản bị từ chối, tiền cần hoàn), "Hợp đồng và quyết toán" (lần ký cần kiểm tra, thỏa thuận cọc chờ ký, hết hạn chưa quyết toán), "Phòng và tin đăng" (phòng trống, đang thuê, tin bị từ chối, tin vi phạm, tin đã ẩn), "Khách và lịch xem", "Gói hội viên" (lượt đăng còn lại, hạn gói) và "Khiếu nại cần theo dõi". "Phân tích & Báo cáo" cho số liệu phân tích theo thời gian.
 
 ## Chi nhánh / Tòa nhà là gì và tạo như thế nào?
 
@@ -83,8 +83,8 @@ Có. Khi một tin có từ hai yêu cầu đang chờ duyệt, thẻ yêu cầu
 
 ## Sau khi chấp thuận, tôi cần làm gì để thu cọc và tiền tháng đầu?
 
-1. Khách có 60 phút để chuyển khoản tiền giữ chỗ (cọc) vào tài khoản của bạn và gửi chứng từ. Thẻ yêu cầu hiện "Chờ khách thanh toán".
-2. Khi khách báo đã chuyển, thẻ hiện "Khách đã báo chuyển · chờ bạn xác nhận". Hãy đối chiếu tài khoản ngân hàng, rồi bấm "Xác nhận đã nhận đủ tiền". Nếu chưa nhận đủ, bấm "Chưa nhận đủ / Từ chối chứng từ" và ghi lý do để khách gửi lại. Chỉ xác nhận khi tiền thật sự đã vào tài khoản.
+1. Khách trả cọc nếu có trong hạn giữ chỗ ghi trên hồ sơ, thường là 60 phút. Khách có thể chuyển khoản kèm chứng từ hoặc giao tiền mặt và báo, có thể đính kèm bằng chứng.
+2. Kiểm tra tiền mặt đã nhận hoặc số tiền thực vào tài khoản. Chỉ xác nhận khi nhận đủ. Nếu khách chưa báo, chọn **Tôi đã nhận đủ tiền** rồi chọn đúng phương thức. Nếu khách đã báo mà bạn chưa nhận đủ, từ chối và ghi lý do. Khi đang có khiếu nại, đợi xử lý. Lần báo còn chờ khi Admin kết luận phải xử lý thủ công.
 3. Sau khi xác nhận cọc, hợp đồng cọc được chuẩn bị. Chủ nhà ký trước, người thuê ký sau (xem phần ký bên dưới).
 4. Đến ngày bắt đầu thuê, khách chuyển tiền thuê tháng đầu; bạn xác nhận tương tự. Nếu khách vào ở cùng ngày, cọc và tháng đầu gộp một khoản.
 5. Nếu để quá hạn không xác nhận hoặc không xử lý, hệ thống có thể tự xử lý theo quy tắc quá hạn; hãy xử lý đúng hạn.
@@ -125,6 +125,6 @@ Nếu quá hạn ký, trang hiện "Đã quá hạn ký hợp đồng" và chủ
 3. Bước 1: hoàn tất hóa đơn kỳ cuối (điện, nước, phí; không trừ vào cọc). Có thể "Phát hành hóa đơn bổ sung kỳ cuối" cho chi phí chưa thu.
 4. Bước 2: sau khi nhận lại phòng, nhập các khoản khấu trừ có căn cứ ("+ Thêm khoản khấu trừ", kèm minh chứng nếu có), ghi nội dung quyết toán (ít nhất 10 ký tự), tích xác nhận đã nhận lại phòng, rồi bấm "Gửi đề xuất quyết toán". Nếu không khấu trừ, đề xuất hoàn nguyên cọc.
 5. Người thuê đồng ý hoặc gửi yêu cầu đối soát. Nếu họ chưa đồng ý, bạn đối chiếu minh chứng và gửi đề xuất phiên bản mới.
-6. Sau khi hai bên thống nhất, chủ nhà chuyển khoản hoàn cọc cho người thuê; người thuê xác nhận đã nhận (nếu có chứng từ hợp lệ, không khiếu nại và người thuê không phản hồi sau khoảng 72 giờ, hệ thống tự xác nhận). Người thuê trả thêm (nếu có) thì bạn bấm "Xác nhận đã nhận tiền".
+6. Sau khi thống nhất quyết toán, nếu còn cọc cần hoàn, bạn trả bằng tiền mặt hoặc chuyển khoản và báo. Người thuê xác nhận khi nhận đủ. Có bằng chứng hợp lệ và khách im lặng sau cảnh báo thì hệ thống có thể tự xác nhận sau khoảng 72 giờ. Không tự xác nhận khi tiền mặt thiếu bằng chứng, khoản đang khiếu nại, lần báo bị từ chối hoặc còn chờ khi Admin kết luận. Nếu người thuê phải trả thêm thì bạn xác nhận sau khi nhận đủ.
 7. Khi hoàn tất, hồ sơ chuyển "Đã hoàn tất quyết toán" và tin đăng của phòng được mở lại.
 Chủ nhà phải phản hồi các đề nghị và khiếu nại trong thời hạn hiển thị trên trang (thường 48 giờ); quá hạn sẽ được đánh dấu cần xử lý.

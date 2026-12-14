@@ -20,7 +20,7 @@ Tài liệu này trả lời câu hỏi "Tôi muốn thuê phòng này thì làm
 3. Nhắn tin hỏi chủ nhà nếu cần.
 4. Bấm "Đặt lịch xem" để hẹn xem nhà (nên làm trước khi thuê).
 5. Bấm "Yêu cầu thuê nhà", điền thông tin, tích đồng ý điều kiện giữ chỗ và gửi. Chờ chủ nhà duyệt (mặc định tối đa 24 giờ).
-6. Khi chủ nhà chấp thuận, chuyển khoản tiền cọc giữ chỗ trực tiếp cho chủ nhà trong hạn giữ chỗ (mặc định khoảng 60 phút) và báo đã chuyển kèm ảnh chứng từ.
+6. Khi chủ nhà chấp thuận, trả cọc nếu có trong hạn giữ chỗ trên hồ sơ, thường khoảng 60 phút. Chuyển khoản cần chứng từ. Tiền mặt không cần QR và có thể báo mà không có ảnh.
 7. Chủ nhà xác nhận đã nhận tiền. Hai bên ký hợp đồng cọc bằng chữ ký số (VNPT SmartCA).
 8. Đến ngày bắt đầu thuê: chuyển tiền thuê tháng đầu (nếu nhận nhà hôm nay thì chuyển cùng đợt cọc), chủ nhà xác nhận, hệ thống tự tạo bản nháp hợp đồng thuê.
 9. Hai bên ký hợp đồng thuê bằng chữ ký số. Hợp đồng "Đang hiệu lực" thì bạn đã thuê thành công và nhận nhà theo ngày thống nhất.
@@ -91,14 +91,14 @@ Chi tiết quy tắc (giờ hôm nay phải cách ít nhất 1 giờ, mỗi tin 
 
 Bạn nhận thông báo "Yêu cầu thuê đã được chấp nhận". Trạng thái thẻ yêu cầu thành "Đã chấp thuận · đang giữ phòng". Hãy làm ngay vì hạn giữ chỗ chạy từ lúc chủ nhà chấp thuận (mặc định cấu hình khoảng 60 phút; hồ sơ hiển thị hạn chính xác).
 
-1. Vào "Yêu cầu đã gửi" (hoặc bấm thông báo). Ở thẻ yêu cầu bấm "Thanh toán". Hộp thoại "Phiếu hướng dẫn chuyển khoản trực tiếp" hiện số tiền ("Tổng tiền cần chuyển"), ngân hàng, số tài khoản, chủ tài khoản, mã VietQR và "Nội dung CK" (nội dung chuyển khoản).
+1. Vào "Yêu cầu đã gửi", mở "Thanh toán". Nếu đã giao tiền mặt, chọn **Tiền mặt** và bấm **Báo đã trả tiền mặt**, có thể kèm bằng chứng. Không cần chuyển thêm. Nếu chọn chuyển khoản, dùng đúng người nhận, mã VietQR và nội dung trên hồ sơ theo bước 2–5.
 2. Bạn có thể bấm "Sao chép toàn bộ", sao chép từng dòng, hoặc "Tải mã QR".
 3. Mở ứng dụng ngân hàng của bạn, chuyển đúng số tiền, đúng chủ tài khoản và nhập đúng nội dung chuyển khoản. Tiền đi thẳng đến tài khoản chủ nhà; HomeSpace không nhận, giữ hay xử lý tiền.
 4. Quay lại hộp thoại, ở mục "Khai báo chứng từ chuyển khoản" đính kèm ảnh biên lai hoặc PDF ("Chứng từ chuyển khoản (Bắt buộc)"): chọn "Chọn tệp trên thiết bị này" hoặc "Tải chứng từ từ điện thoại" (quét mã QR một lần bằng điện thoại, mã có hiệu lực 10 phút). Hỗ trợ JPG, PNG, WebP, PDF, tối đa 15 MB.
-5. Bấm "Gửi chứng từ cho bên nhận xác nhận". Khoản chuyển chuyển sang "Đã báo chuyển · chờ xác nhận".
-6. Chủ nhà kiểm tra tài khoản ngân hàng và bấm xác nhận đã nhận đủ tiền. Khi xong, trạng thái thành "Đã xác nhận" và bạn nhận thông báo "Khoản thanh toán đã được xác nhận nhận tiền". Báo chuyển khoản chưa phải là chủ nhà đã nhận tiền.
+5. Gửi chứng từ để báo thanh toán. Trạng thái chờ xác nhận chưa phải là đã nhận tiền.
+6. Chủ nhà xác nhận sau khi thực nhận đủ tiền. Nếu bạn chưa bấm báo, chủ nhà đã nhận đủ có thể tự xác nhận và chọn đúng phương thức nhận. Khi khoản đã xác nhận thì không báo lại.
 7. Nếu chủ nhà chưa nhận được tiền hoặc từ chối chứng từ, hộp thoại hiện "Bên nhận chưa nhận được tiền hoặc từ chối chứng từ" kèm lý do; kiểm tra lại số dư và bấm "Gửi lại chứng từ" (nút "Thanh toán" đổi tên) nếu chưa quá hạn.
-8. Nếu chủ nhà im lặng sau khi bạn báo chuyển quá thời hạn xác nhận (mặc định 24 giờ), hệ thống tự xác nhận khoản đó thay chủ nhà trừ khi khoản đang có khiếu nại hoặc bạn chỉ báo tiền mặt mà không có bằng chứng. Bạn cũng có thể chọn trả tiền mặt rồi báo; chủ nhà vẫn cần xác nhận đã nhận.
+8. Khi người trả đã báo kèm bằng chứng hợp lệ và người nhận vẫn im lặng sau cảnh báo, hệ thống có thể tự xác nhận sau khoảng 24 giờ. Khoản đang khiếu nại bị tạm dừng. Không tự xác nhận lần báo bị từ chối, báo tiền mặt không bằng chứng hoặc lần báo còn chờ khi Admin kết luận. Nếu đã trả, giữ bằng chứng và nhắn chủ nhà, không trả lần hai.
 
 Số tiền cần chuyển lúc này: nếu nhận nhà hôm nay thì cọc cộng tiền thuê tháng đầu; nếu nhận nhà sau thì chỉ tiền cọc, tiền tháng đầu mở vào ngày bắt đầu thuê; nếu không đặt cọc thì bỏ qua cọc. Các khoản như điện, nước, phí dịch vụ thực tế quyết toán sau, không thu trong khoản ban đầu.
 
@@ -123,7 +123,7 @@ Nếu nút ký không bấm được, đọc dòng giải thích phía trên: c�
 
 ## Bước 9: Tiền thuê tháng đầu và hợp đồng thuê
 
-1. Đến ngày bắt đầu thuê (hoặc ngay từ đầu nếu nhận nhà hôm nay), hồ sơ mở khoản "Chuyển khoản tiền thuê tháng đầu". Làm như Bước 7 (bấm "Thanh toán", chuyển khoản, gửi chứng từ). Không thu lại tiền cọc.
+1. Đến ngày bắt đầu thuê, trả tiền tháng đầu bằng tiền mặt hoặc chuyển khoản như bước 7. Nếu vào ở ngay, khoản đầu có thể gộp với cọc. Không trả lại cọc đã nộp.
 2. Nếu chưa tới ngày, hồ sơ hiện "Chờ đến ngày bắt đầu thuê". Bạn có thể bấm "Đề nghị bắt đầu thuê sớm" để xin nhận nhà sớm hơn; chủ nhà quyết định.
 3. Chủ nhà xác nhận đã nhận đủ tiền thì hệ thống tự soạn bản nháp hợp đồng thuê (hồ sơ báo "Hệ thống đang soạn hợp đồng thuê"; không cần chuyển tiền lần nữa). Chủ nhà kiểm tra và ký trước.
 4. Khi tới lượt bạn, nhận thông báo "Đến lượt bạn ký số hợp đồng", mở hợp đồng ở "Hợp đồng đi thuê" và ký như Bước 8 (tab "Ký số & tài liệu").
@@ -168,11 +168,11 @@ Thông báo chỉ là lịch sử; trạng thái hiện tại xem trong hồ sơ
 | Không bấm được khung giờ | "Không khả dụng", "Bạn đang chờ duyệt", "Lịch của bạn" hoặc giờ quá gần | Chọn ngày/giờ khác (hôm nay phải cách giờ hiện tại ít nhất 1 giờ) |
 | "Bạn cần đồng ý điều kiện giữ chỗ trước khi gửi yêu cầu thuê." | Chưa tích ô đồng ý | Đọc điều kiện và tích ô |
 | "Chưa thể xác nhận dự toán chi phí" | Hệ thống chưa tính được chi phí hoặc hết chỗ xe | Chờ tính xong, đổi ngày/số tháng/số xe |
-| Hết hạn giữ chỗ, yêu cầu "Hết hạn" | Chưa báo chuyển khoản trong hạn | Gửi lại yêu cầu thuê nếu tin còn trống; nếu đã chuyển tiền, mở hồ sơ và liên hệ chủ nhà/hỗ trợ ngay |
+| Hết hạn giữ chỗ | Chưa ghi nhận thanh toán đúng hạn | Nếu đã giao tiền, mở hồ sơ và liên hệ chủ nhà hoặc hỗ trợ ngay, không trả lại lần hai. Nếu chưa trả, có thể gửi lại yêu cầu khi tin còn trống |
 | "Bên nhận chưa nhận được tiền hoặc từ chối chứng từ" | Chủ nhà không thấy tiền hoặc chứng từ sai | Kiểm tra sao kê, gửi lại chứng từ đúng, nhắn chủ nhà |
 | Quá hạn ký | Chưa ký trong hạn | Nhắn chủ nhà mở lại hạn; xem tài liệu 06 về xử lý quá hạn |
 | Nút ký SmartCA không bấm được hoặc "Không tìm thấy chứng thư SmartCA hợp lệ cho CCCD của bạn." | Chủ nhà chưa ký, PDF chưa sẵn sàng, hoặc bạn chưa có chứng thư SmartCA cho đúng căn cước | Chờ lượt ký, bấm "Làm mới"; đăng ký SmartCA bằng đúng số căn cước (tài liệu 08) |
-| Đã chuyển tiền nhưng hồ sơ chưa cập nhật | Chủ nhà chưa xác nhận | Đảm bảo đã gửi chứng từ; chờ hoặc nhắn chủ nhà; hệ thống tự xác nhận sau hạn nếu có chứng từ hợp lệ và không có khiếu nại; tiền mặt không bằng chứng chờ chủ nhà xác nhận |
+| Đã giao tiền nhưng hồ sơ chưa cập nhật | Chủ nhà chưa xác nhận | Xem trạng thái, nhắn chủ nhà và giữ chứng cứ. Tiền mặt thiếu bằng chứng hoặc lần báo còn chờ lúc Admin kết luận cần xác nhận thủ công |
 
 ## Trợ lý AI HomeSpace: dùng như thế nào, làm được và không làm được gì?
 

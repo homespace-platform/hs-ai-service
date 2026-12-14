@@ -26,9 +26,9 @@ Tài liệu giải thích quy trình **chung**. Nó không cho biết hóa đơn
 
 ## Các trạng thái thanh toán nghĩa là gì?
 
-- **"Chưa thanh toán":** đang chờ người trả chuyển khoản.
+- **"Chưa thanh toán":** đang chờ người trả thanh toán bằng tiền mặt hoặc chuyển khoản.
 - **"Đã báo thanh toán · chờ xác nhận":** người trả đã báo đã chuyển khoản (kèm chứng từ) hoặc đã đưa tiền mặt; đang chờ người nhận xác nhận. Chưa phải đã nhận tiền.
-- **"Đã xác nhận":** người nhận xác nhận đã nhận tiền (hoặc hệ thống tự xác nhận khi người nhận không phản hồi quá hạn).
+- **"Đã xác nhận":** người nhận xác nhận đã nhận tiền (hoặc hệ thống tự xác nhận khi đủ điều kiện và người nhận không phản hồi sau cảnh báo).
 - **"Chứng từ chưa được chấp nhận":** người nhận từ chối chứng từ kèm lý do; người trả có thể gửi lại.
 - **"Đã quá hạn":** quá hạn thanh toán mà chưa thanh toán.
 - **"Đã hết hạn"** hoặc **"Đã hủy":** yêu cầu không còn hiệu lực.
@@ -88,27 +88,43 @@ Bên nhận cần **tự kiểm tra và xác nhận hoặc từ chối** lần b
 
 Khi Admin chọn một bên thắng, **chỉ bên thắng** được chọn **tiếp tục** hoặc **chấm dứt** hợp đồng, trong **7 ngày** kể từ lúc có kết luận. Nếu không chọn, hết 7 ngày hợp đồng **tự tiếp tục theo thời hạn cũ**, tiền cọc giữ nguyên, hệ thống ghi lịch sử và thông báo; các khiếu nại sau đó vẫn được xử lý. Nếu bên thắng chọn chấm dứt: chủ nhà thắng thì phần cọc đang giữ chuyển thành đã giữ lại; người thuê thắng thì chủ nhà phải hoàn cọc. Bàn giao nhà và xác nhận nhận hoàn tiền là các bước riêng. Hệ thống không tự chấm dứt hợp đồng hay tự đổi tiền cọc.
 
-## Hỏi nhanh theo tình huống
+## Hỏi nhanh về tiền mặt, hoàn cọc và khiếu nại
 
-**Tôi đưa tiền rồi nhưng quên chụp ảnh thì sao?** Với tiền mặt, vẫn báo được nhưng không có bằng chứng thì chỉ bên nhận xác nhận thủ công, không tự xác nhận. Bạn nên nhắn bên nhận và bổ sung bằng chứng khác (tin nhắn, người làm chứng) nếu có. Với chuyển khoản, chứng từ là bắt buộc: dùng biên lai trong app ngân hàng.
+### Tôi đưa tiền rồi nhưng quên chụp ảnh thì sao?
 
-**Tôi đã nhận tiền mặt nhưng khách chưa bấm báo?** Bạn tự bấm "Tôi đã nhận đủ tiền", chọn tiền mặt. Khách không cần làm gì thêm.
+Với tiền mặt, vẫn báo được nhưng không có bằng chứng thì chỉ bên nhận xác nhận thủ công, không tự xác nhận. Bạn nên nhắn bên nhận và bổ sung bằng chứng khác (tin nhắn, người làm chứng) nếu có. Với chuyển khoản, chứng từ là bắt buộc: dùng biên lai trong app ngân hàng.
 
-**Tôi là chủ nhà, đã trả cọc nhưng khách không xác nhận?** Với hoàn cọc, nếu có chứng từ hợp lệ và khách im lặng, hệ thống tự xác nhận sau khoảng 72 giờ có nhắc trước. Không có bằng chứng hoặc đang khiếu nại thì không tự xác nhận; khi đó nhắn khách, hết cửa sổ xử lý thì mở khiếu nại để Admin xem xét. Không trả lại lần hai.
+### Chủ nhà đã nhận tiền mặt nhưng khách thuê chưa báo thanh toán thì làm gì?
 
-**Báo sai rồi gửi lại thì có dùng ảnh cũ không?** Không. Mỗi lần báo cần chứng từ của chính lần đó; ảnh lần bị từ chối chỉ lưu lịch sử.
+Nếu đã nhận đủ tiền mặt từ khách thuê nhưng khách chưa bấm báo, chủ nhà mở đúng khoản, kiểm tra số tiền và bấm **Tôi đã nhận đủ tiền**, chọn **Tiền mặt**. Khách không cần báo lại hay trả thêm. Nếu khách đã báo, hãy xử lý lần báo đang chờ. Trong lúc khiếu nại, chờ kết quả rồi kiểm tra lại khoản tiền.
 
-**Đang khiếu nại có bị cộng nợ sang tháng sau không?** Không đối với khoản đang tranh chấp: tạm dừng phí chậm và cộng dồn khoản đó. Hóa đơn khác vẫn phát hành. Không truy thu phí cho thời gian bị tạm dừng.
+### Tôi là chủ nhà, đã trả cọc nhưng khách không xác nhận?
 
-**Tôi thắng khiếu nại mà không muốn chấm dứt?** Chọn tiếp tục, hoặc không làm gì: sau 7 ngày hợp đồng tự tiếp tục theo thời hạn cũ, cọc giữ nguyên.
+Mở khoản hoàn cọc và kiểm tra lần báo hiện tại. Đã giao tiền thì đừng trả lại lần hai. Người thuê có thể xác nhận ngay nếu đã nhận đủ. Nếu có bằng chứng hợp lệ và khách im lặng, hệ thống có thể tự xác nhận sau cảnh báo và khoảng 72 giờ. Không tự xác nhận khi thiếu bằng chứng tiền mặt, khoản đang khiếu nại, lần báo bị từ chối hoặc còn chờ khi Admin kết luận. Hãy nhắn khách, giữ chứng cứ và mở khiếu nại nếu không giải quyết được.
 
-**Hai bên muốn dùng hợp đồng giấy hoặc quản lý ngoài HomeSpace?** Hệ thống hỗ trợ chuyển sang quản lý ngoài HomeSpace khi **cả hai bên đồng ý**, áp dụng từ kỳ tiếp theo; im lặng không phải đồng ý. Các khoản đã phát hành giữ nguyên; tiền thuê kỳ đầu khi bật lại và chi phí trong khoảng dừng do hai bên tự thu xếp. Xem tài liệu 22.
+### Báo sai rồi gửi lại thì có dùng ảnh cũ không?
 
-**Ký cọc rồi sao chưa thấy file?** Khi hợp đồng cọc ký đủ, mỗi bên nhận email riêng kèm PDF cọc đã ký; khi hợp đồng thuê ký đủ, email kèm PDF hợp đồng thuê và PDF cọc (nếu miễn cọc thì chỉ PDF thuê). Kiểm tra email đã dùng và thư mục spam, hoặc xem PDF trong tab **"Ký số & tài liệu"** của hợp đồng. Nếu vẫn thiếu, liên hệ hỗ trợ kèm mã hợp đồng.
+Không dùng lại ảnh lần bị từ chối. Chuyển khoản cần chứng từ của lần hiện tại. Tiền mặt có thể báo mà không đính kèm bằng chứng, khi đó bắt buộc người nhận xác nhận thủ công.
+
+### Đang khiếu nại có bị cộng nợ sang tháng sau không?
+
+Khoản đang tranh chấp tạm dừng tính phí chậm và không cộng dồn sang kỳ sau. Hóa đơn khác vẫn phát hành. Nếu đóng rồi mở lại khiếu nại, chỉ các ngày thực sự tranh chấp được loại khỏi thời gian tính phí. Sau kết luận Admin, bên nhận phải tự kiểm tra và xác nhận hoặc từ chối lần báo còn chờ.
+
+### Tôi thắng khiếu nại mà không muốn chấm dứt?
+
+Chọn tiếp tục, hoặc không làm gì: sau 7 ngày hợp đồng tự tiếp tục theo thời hạn cũ, cọc giữ nguyên.
+
+### Hai bên muốn dùng hợp đồng giấy hoặc quản lý ngoài HomeSpace?
+
+Hệ thống hỗ trợ chuyển sang quản lý ngoài HomeSpace khi **cả hai bên đồng ý**, áp dụng từ kỳ tiếp theo; im lặng không phải đồng ý. Các khoản đã phát hành giữ nguyên; tiền thuê kỳ đầu khi bật lại và chi phí trong khoảng dừng do hai bên tự thu xếp. Xem tài liệu 22.
+
+### Ký cọc rồi sao chưa thấy file PDF trong email?
+
+Khi hai bên ký đủ hợp đồng cọc, email thông báo của từng bên kèm PDF cọc đã ký. Khi ký đủ hợp đồng thuê, email kèm cả PDF thuê và PDF cọc, miễn cọc thì chỉ có PDF thuê. Kiểm tra địa chỉ email, tùy chọn nhận email hợp đồng và thư mục thư rác. Nếu thiếu tệp, xem bản ký trong **Ký số & tài liệu** hoặc liên hệ hỗ trợ kèm mã hợp đồng. Không ký lại chỉ vì chưa nhận được email.
 
 ## Chứng từ và biên nhận PDF
 
-Mỗi khoản đã xác nhận có một phiếu riêng, giữ nguyên dữ liệu để đối chiếu. Xem ở menu **"Lịch sử thanh toán"**, tab **"Thuê nhà"**: **"Xem hóa đơn PDF"** hoặc **"Tải PDF"**. Khi thanh toán được xác nhận, HomeSpace gửi email kèm biên nhận PDF (vẫn gửi dù bạn đã tắt thông báo email). Gói hội viên có biên nhận riêng ở tab "Gói hội viên" cùng trang.
+Mỗi khoản thuê đã xác nhận có biên nhận riêng ghi phương thức thực nhận là tiền mặt hoặc chuyển khoản. Nếu ghi sai, giữ biên nhận và liên hệ hỗ trợ, không trả thêm lần nữa. Xem ở menu **"Lịch sử thanh toán"**, tab **"Thuê nhà"**: **"Xem hóa đơn PDF"** hoặc **"Tải PDF"**. Khi thanh toán được xác nhận, HomeSpace gửi email kèm biên nhận PDF (vẫn gửi dù bạn đã tắt thông báo email). Gói hội viên có biên nhận riêng ở tab "Gói hội viên" cùng trang.
 
 ## Hóa đơn đã phát hành có bị tính lại không?
 
@@ -116,7 +132,7 @@ Không. Mỗi hóa đơn lưu mức giá, phí và điều khoản tại thời 
 
 ## Phí chậm thanh toán và gia hạn trả hóa đơn
 
-Phạt theo ngày tối đa 5 ngày cho mỗi hóa đơn; phí tạm dừng khi đã báo chuyển khoản chờ xác nhận. Người thuê có thể xin thêm 1–30 ngày trả hóa đơn, chủ nhà quyết định trong 48 giờ; đây không phải gia hạn hợp đồng. Chi tiết, ví dụ và quy trình xử lý quá hạn xem tài liệu hóa đơn.
+Phạt theo ngày tối đa 5 ngày cho mỗi hóa đơn; phí tạm dừng khi đã báo thanh toán chờ xác nhận. Người thuê có thể xin thêm 1–30 ngày trả hóa đơn, chủ nhà quyết định trong 48 giờ; đây không phải gia hạn hợp đồng. Chi tiết, ví dụ và quy trình xử lý quá hạn xem tài liệu hóa đơn.
 
 ## Tiền đặt cọc và hoàn cọc
 

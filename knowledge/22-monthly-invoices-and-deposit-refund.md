@@ -11,7 +11,7 @@ last_reviewed: 2026-11-29
 
 # Hóa đơn hằng tháng, thanh toán, hoàn cọc, gia hạn và phụ lục
 
-Tài liệu mô tả quy trình **chung** đang được triển khai. Hóa đơn, số tiền, hạn và trạng thái của một hợp đồng cụ thể phải đọc từ hệ thống khi đã đăng nhập. HomeSpace không nhận hay giữ tiền: người thuê chuyển khoản trực tiếp cho chủ nhà và ngược lại; HomeSpace ghi nhận chứng từ và xác nhận.
+Tài liệu mô tả quy trình **chung** đang được triển khai. Hóa đơn, số tiền, hạn và trạng thái của một hợp đồng cụ thể phải đọc từ hệ thống khi đã đăng nhập. HomeSpace không nhận hay giữ tiền: hai bên giao nhận trực tiếp bằng chuyển khoản hoặc tiền mặt; HomeSpace ghi nhận chứng từ và xác nhận.
 
 ## Hóa đơn hằng tháng được phát hành khi nào?
 
@@ -26,25 +26,25 @@ Tài liệu mô tả quy trình **chung** đang được triển khai. Hóa đơ
 - Hạn thanh toán mặc định: **23:59:59 của ngày chốt kỳ cộng thêm 4 ngày** (tức 5 ngày lịch, tính cả ngày chốt kỳ). Hợp đồng cũ đã ký trước đây có thể giữ quy tắc riêng đã ký; hạn cụ thể luôn ghi trên hóa đơn. Chủ nhà phát hành thủ công muộn thì người thuê vẫn có tối thiểu 24 giờ.
 - Hệ thống nhắc người thuê trước hạn (khoảng 24 giờ). Quá hạn mà chưa thanh toán, hóa đơn chuyển sang "Đã quá hạn".
 - Chủ nhà chỉ chọn **cách tính và mức phí**: không phạt, phạt một lần, hoặc phạt theo ngày. Số ngày ân hạn bằng 0; phạt theo ngày tối đa **5 ngày** mỗi hóa đơn (ví dụ 100.000đ/ngày thì tối đa 500.000đ). Điều khoản phí nằm trong hợp đồng đã ký; hợp đồng không có phí chậm trả thì không phát sinh phí.
-- Phí hiện thành dòng "Phí chậm thanh toán" trên hóa đơn và số tiền QR được cập nhật. **Phí tạm dừng tăng khi người thuê đã báo chuyển khoản và gửi chứng từ**, hoặc khi đã được xác nhận nhận tiền. Nếu chứng từ bị từ chối, phí được tính lại theo số ngày trễ.
+- Phí hiện thành dòng "Phí chậm thanh toán" trên hóa đơn và số tiền QR được cập nhật. **Phí tạm dừng tăng khi người thuê đã báo thanh toán bằng tiền mặt hoặc chuyển khoản và đang chờ xác nhận**, hoặc khi đã được xác nhận nhận tiền. Nếu chứng từ bị từ chối, phí được tính lại theo số ngày trễ, loại trừ thời gian khoản đó đang bị khiếu nại.
 - Nếu số tiền hóa đơn đổi (ví dụ do phí phạt), khi báo chuyển khoản hệ thống yêu cầu làm mới và chuyển đúng số mới: "Số tiền hóa đơn tháng đã thay đổi...".
 
 ## Làm sao để thanh toán hóa đơn tháng? (người thuê)
 
 1. Đăng nhập, mở **Hợp đồng đi thuê** rồi mở hợp đồng thuê.
 2. Vào tab **"Thanh toán & cọc"**, mục **"Hóa đơn thuê"**. Dùng ô **"Chọn kỳ hóa đơn"** để chọn kỳ cần trả (hóa đơn cần xử lý được ưu tiên hiển thị). Có thể bấm "Làm mới hóa đơn".
-3. Đọc các dòng chi phí và "Tổng hóa đơn".
-4. Chuyển khoản trực tiếp cho chủ nhà theo thông tin: **Ngân hàng, Số tài khoản, Người nhận, Số tiền, Nội dung chuyển khoản**, hoặc quét **VietQR thanh toán hóa đơn**. Chuyển đúng số tiền và đúng nội dung.
+3. Đọc chi phí và tổng tiền. Nếu đã đưa tiền mặt, chọn **Tiền mặt**, kiểm tra số tiền và giờ giao, bấm **Báo đã trả tiền mặt**. Có thể kèm ảnh, PDF hoặc MP4. Bỏ qua bước chuyển khoản và QR. Không có bằng chứng thì cần chủ nhà xác nhận thủ công.
+4. Nếu chọn chuyển khoản, chuyển trực tiếp cho chủ nhà theo thông tin: **Ngân hàng, Số tài khoản, Người nhận, Số tiền, Nội dung chuyển khoản**, hoặc quét **VietQR thanh toán hóa đơn**. Chuyển đúng số tiền và đúng nội dung.
 5. Ở mục **"Chứng từ chuyển khoản"**, chọn ảnh hoặc PDF biên lai (tối đa 15 MB). Trên ứng dụng di động có thể chụp ảnh, chọn từ thư viện hoặc chọn tệp PDF.
 6. Bấm **"Tôi đã chuyển khoản"**. Màn hình báo "Đã gửi chứng từ. Chờ chủ nhà xác nhận nhận tiền."
-7. Chờ chủ nhà xác nhận. Trạng thái hiển thị "Đã báo chuyển · chờ xác nhận" cho tới khi có kết quả.
+7. Chờ chủ nhà xác nhận. Nếu đã trả thì không cần trả thêm lần nữa.
 
 Gửi chứng từ là **báo đã chuyển**, chưa phải đã nhận tiền. Tiền chỉ được xem là đã nhận khi chủ nhà xác nhận, hoặc hệ thống tự xác nhận khi chủ nhà không phản hồi quá hạn (xem bên dưới). Chủ nhà đã nhận tiền cũng có thể tự xác nhận trước mà không cần người thuê báo.
 
 ## Chủ nhà xác nhận hoặc từ chối chứng từ thế nào?
 
 1. Mở hợp đồng cho thuê → tab "Thanh toán & cọc" → "Hóa đơn thuê", chọn kỳ có trạng thái chờ xác nhận.
-2. Mở chứng từ người thuê gửi và đối chiếu với tài khoản ngân hàng của bạn.
+2. Kiểm tra số tiền đã thực nhận, đối chiếu tiền mặt đã đếm hoặc giao dịch ghi có trên tài khoản. Nếu đã nhận đủ trước khi khách báo, bấm **Tôi đã nhận đủ tiền** và chọn đúng phương thức nhận.
 3. Nếu đã nhận đủ số tiền: bấm **"Xác nhận đã nhận tiền"** rồi xác nhận "Đã nhận đủ". Hóa đơn chuyển sang "Đã thanh toán".
 4. Nếu chưa nhận hoặc chứng từ không đúng: bấm **"Không chấp nhận chứng từ"** và nhập lý do (bắt buộc). Người thuê thấy lý do và có thể **gửi lại chứng từ**.
 
@@ -56,7 +56,7 @@ Sau khi người thuê gửi chứng từ, bên nhận có khoảng **24 giờ**
 
 - Mỗi khoản đã được xác nhận có một phiếu riêng. Xem tại menu **"Lịch sử thanh toán"**, tab **"Thuê nhà"**, bấm **"Xem hóa đơn PDF"** hoặc **"Tải PDF"**. Nếu PDF chưa sẵn sàng, hệ thống báo đang chuẩn bị; xem lại sau ít phút.
 - Khi thanh toán được xác nhận, HomeSpace gửi email "Thanh toán thành công" kèm **biên nhận PDF**; email biên nhận vẫn được gửi dù bạn đã tắt thông báo email. Các email nhắc khác (hóa đơn mới, sắp đến hạn, quá hạn...) theo cài đặt thông báo email của bạn.
-- Khi hợp đồng thuê được ký đủ, email thông báo kèm PDF hợp đồng thuê và PDF hợp đồng cọc đã ký (nếu có). Email ký xong của riêng hợp đồng cọc không đính kèm file.
+- Khi hai bên ký đủ hợp đồng cọc, email thông báo kèm PDF cọc đã ký. Khi ký đủ hợp đồng thuê, email kèm cả PDF thuê và PDF cọc nếu có. Nếu miễn cọc thì chỉ có PDF thuê. Kiểm tra tùy chọn email hợp đồng và mục **Ký số & tài liệu** nếu chưa thấy tệp.
 
 ## Gia hạn thời gian trả một hóa đơn (không phải gia hạn hợp đồng)
 
@@ -67,7 +67,7 @@ Sau khi người thuê gửi chứng từ, bên nhận có khoảng **24 giờ**
 ## Hóa đơn quá hạn lâu: chủ nhà được làm gì?
 
 - Sau khi **hết 5 ngày quá hạn**, chủ nhà có thể: cộng khoản nợ sang hóa đơn kỳ sau chưa phát hành; dời hạn thanh toán 1–30 ngày; hoặc thông báo đơn phương chấm dứt hợp đồng (kèm lý do ít nhất 10 ký tự).
-- Với thông báo đơn phương, người thuê **không cần bấm đồng ý**, nhưng có **24 giờ** để khiếu nại xin cộng nợ hoặc dời hạn. Có khiếu nại đúng hạn thì chờ chủ nhà quyết định (đồng ý thì đổi phương án, từ chối thì hợp đồng chấm dứt ngay). Không khiếu nại thì hết 24 giờ hệ thống ghi nhận chấm dứt. Nếu người thuê đã báo chuyển khoản đang chờ xác nhận thì việc chấm dứt tạm dừng; nếu đã được xác nhận thanh toán thì quyết định bị rút.
+- Với thông báo đơn phương, người thuê **không cần bấm đồng ý**, nhưng có **24 giờ** để khiếu nại xin cộng nợ hoặc dời hạn. Có khiếu nại đúng hạn thì chờ chủ nhà quyết định (đồng ý thì đổi phương án, từ chối thì hợp đồng chấm dứt ngay). Không khiếu nại thì hết 24 giờ hệ thống ghi nhận chấm dứt. Nếu người thuê đã báo thanh toán đang chờ xác nhận thì việc chấm dứt tạm dừng; nếu đã được xác nhận thanh toán thì quyết định bị rút.
 - Nếu chủ nhà chưa chọn gì, sau **10 ngày quá hạn** hệ thống tự chốt chuyển nợ sang hóa đơn kỳ sau (khi đủ điều kiện và còn kỳ sau chưa phát hành); QR hóa đơn cũ bị hủy, người thuê trả theo hóa đơn mới. Hệ thống không tự chấm dứt hợp đồng ở mốc 10 ngày.
 - Chấm dứt không có nghĩa đã nhận lại phòng hay đã xử lý cọc; bàn giao và cọc xử lý riêng và nợ còn lại vẫn giữ nguyên.
 
@@ -78,7 +78,7 @@ Khi hết thời hạn thuê, hợp đồng chuyển sang "Hết thời hạn th
 1. **Hoàn tất hóa đơn**: hai bên thanh toán và xác nhận mọi hóa đơn, kể cả hóa đơn kỳ cuối. Điện, nước, dịch vụ trả qua hóa đơn, **không trừ vào cọc**. Còn hóa đơn chưa hoàn tất thì bước quyết toán bị khóa. Nếu cần thu chi phí chưa thu, chủ nhà phát hành "hóa đơn bổ sung kỳ cuối" qua phần "Quyết toán & hoàn cọc"; thanh toán xong mới lập đề xuất cọc.
 2. **Chủ nhà lập đề xuất quyết toán**: trong tab "Thanh toán & cọc" của hợp đồng cọc (hoặc mục "Quyết toán & hoàn cọc" của hợp đồng thuê), chủ nhà nhập nội dung (ít nhất 10 ký tự), tích xác nhận đã nhận lại phòng trống, chìa khóa, tài sản, thêm khoản khấu trừ nếu có (mỗi khoản có căn cứ, số tiền dương, có thể đính kèm tối đa 5 ảnh/PDF, 15 MB mỗi tệp) rồi bấm **"Gửi đề xuất quyết toán"**. Hệ thống tính "Hoàn cho người thuê dự kiến" hoặc "Người thuê trả thêm dự kiến". Hư hại tài sản đưa vào khấu trừ cọc, không thu hai lần.
 3. **Người thuê phản hồi** (hạn phản hồi mặc định 48 giờ kể từ khi chủ nhà gửi đề xuất): đọc khấu trừ và số tiền, tích xác nhận đã trả nhà rồi bấm **"Đồng ý quyết toán"**, hoặc **"Chưa đồng ý · Gửi yêu cầu đối soát"**. **Im lặng không được coi là đồng ý**; quá hạn chỉ làm hồ sơ hiển thị "Quá hạn phản hồi · cần xử lý".
-4. **Chuyển tiền hoàn**: sau khi người thuê đồng ý, nếu còn tiền hoàn hệ thống tạo khoản hoàn cọc với hạn mặc định **15 ngày** (theo điều khoản hợp đồng, từ 1 đến 90 ngày). Chủ nhà chuyển khoản, gửi chứng từ và báo đã chuyển; người thuê bấm **"Xác nhận"** khi tiền đã vào tài khoản (hoặc từ chối kèm lý do nếu chưa nhận đủ). Nếu người thuê **không phản hồi 72 giờ** sau khi chủ nhà báo chuyển (và không có khiếu nại đang mở, chưa từ chối), hệ thống tự xác nhận sau khi đã nhắc trước.
+4. **Hoàn cọc**. Sau khi người thuê đồng ý, nếu còn tiền hoàn hệ thống tạo khoản hoàn cọc với hạn mặc định **15 ngày** (theo hợp đồng, từ 1 đến 90 ngày). Chủ nhà trả tiền mặt rồi báo hoặc chuyển khoản và gửi chứng từ. Người thuê xác nhận sau khi nhận đủ, có thể xác nhận trước khi chủ nhà báo. Nếu có bằng chứng hợp lệ và khách im lặng sau cảnh báo, hệ thống có thể tự xác nhận sau khoảng 72 giờ kể từ khi báo. Không tự xác nhận tiền mặt thiếu bằng chứng, khoản đang khiếu nại, lần báo bị từ chối hoặc còn chờ lúc Admin kết luận.
 5. **Khấu trừ lớn hơn cọc**: người thuê phải trả phần còn thiếu cho chủ nhà qua khoản "khoản quyết toán còn thiếu"; chủ nhà xác nhận đã nhận.
 6. **Không có tiền cọc thực giữ**: bỏ qua chuyển khoản hoàn cọc; hai bên vẫn hoàn tất hóa đơn, xác nhận trả nhà và quyết toán các khoản còn lại.
 7. Khi khoản hoàn hoặc khoản còn thiếu được xác nhận đã nhận, hồ sơ chuyển "Đã hoàn tất xử lý tiền cọc" và hợp đồng đóng ("Đã đóng"). Người thuê đồng ý đề xuất đồng thời là xác nhận đã trả nhà; chủ nhà gửi đề xuất đồng thời là xác nhận đã nhận lại nhà, và hệ thống giải phóng tin đăng. "Đã báo chuyển hoàn" khác với "người thuê đã nhận được tiền hoàn".
@@ -112,3 +112,17 @@ Xem tài liệu "Xử lý trước thuê và chấm dứt sớm theo thỏa thu�
 ## Tôi có thể hủy hợp đồng đã ký không?
 
 Hợp đồng thuê đã ký đủ hai bên không thể hủy. Muốn kết thúc sớm phải thống nhất chấm dứt sớm (xem trên). Hết hạn thuê thì thực hiện quyết toán và hoàn cọc như mục trên. Khi chủ nhà thông báo đơn phương chấm dứt do hóa đơn quá hạn, áp dụng quy trình quá hạn nêu ở trên.
+
+## Muốn dùng hợp đồng giấy và tự quản lý ngoài HomeSpace thì làm sao?
+
+Trong **Quản lý hợp đồng**, một bên chọn **Đề nghị tự quản lý**, bên kia chọn **Đồng ý dừng quản lý**. Khi cả hai đồng ý, HomeSpace dừng phát hành từ kỳ thuê tiếp theo, vẫn chốt chi phí kỳ hiện tại. Hợp đồng, tình trạng phòng, số dư và các khoản đã phát hành được giữ nguyên. Việc tải PDF hoặc in hợp đồng không tự dừng hóa đơn.
+
+Nếu một bên im lặng, đề nghị dừng hoặc bật lại có hạn phản hồi 48 giờ. Hệ thống nhắc rồi cho thêm 48 giờ trước khi đưa vào danh sách cần Admin hỗ trợ. Có thể nhờ hỗ trợ tại **Khiếu nại**. Im lặng không thay cho đồng ý.
+
+## Cả hai bên không dùng HomeSpace nữa có tiếp tục phát hành hóa đơn không?
+
+Sau 2 kỳ liên tiếp có hóa đơn quá hạn còn phải trả mà không ghi nhận hoạt động hay thanh toán, nếu đủ điều kiện, HomeSpace cảnh báo cả hai bên. Trong 7 ngày từ cảnh báo, chọn **Tiếp tục trên HomeSpace** để duy trì quản lý. Nếu vẫn không có hoạt động và điều kiện còn thỏa, hệ thống tạm dừng phát hành hóa đơn, phí mới và nhắc nợ. Hợp đồng, tình trạng phòng và số dư vẫn được giữ nguyên. Việc tạm dừng không xóa nợ, không xác nhận thanh toán và không chấm dứt hợp đồng.
+
+## Làm sao bật lại hóa đơn sau khi tạm dừng?
+
+Trong **Quản lý hợp đồng**, một bên chọn **Đề nghị bật lại**, bên kia chọn **Đồng ý bật lại**. Khi hai bên đồng ý, quản lý tiếp tục từ kỳ tiếp theo, không phát hành bù cho thời gian dừng. Hai bên tự thu xếp tiền thuê kỳ đầu khi bật lại và chi phí trong khoảng dừng. Với điện nước theo chỉ số, chủ nhà cung cấp mốc đầu kỳ mới.

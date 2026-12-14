@@ -4,9 +4,9 @@ title: Xử lý cọc trước khi thuê, khiếu nại và chấm dứt sớm t
 audience: [tenant, landlord]
 visibility: public
 status: draft
-version: 0.2.0
+version: 0.3.0
 locale: vi-VN
-last_reviewed: 2026-11-29
+last_reviewed: 2026-12-14
 ---
 
 # Cọc đã nhận nhưng chưa hoàn tất ký hợp đồng thuê
@@ -44,14 +44,14 @@ Hai bên trao đổi; khi không thống nhất hoặc hết thời gian xử l�
 
 ## Làm sao để chấm dứt hợp đồng thuê sớm khi hai bên đồng ý?
 
-Dùng cho hợp đồng đang có hiệu lực, kể cả khi người thuê thanh toán đúng hạn. Hợp đồng đã ký đủ không thể hủy; muốn kết thúc sớm phải có thỏa thuận hai bên.
+Dùng khi hai bên muốn kết thúc sớm hợp đồng đang có hiệu lực, kể cả khi người thuê thanh toán đúng hạn. Nếu HomeSpace đã xử thắng khiếu nại và bạn muốn dùng quyền chấm dứt trong 7 ngày, xem mục **Quản lý hợp đồng** và hướng dẫn tại tài liệu 07. Quyền này chỉ dành cho bên thắng.
 
 1. Mở hợp đồng thuê → tab **"Hủy / kết thúc"** → mục **"Kết thúc sớm / trả nhà"** → bấm **"Xem / đề nghị chấm dứt sớm"**.
 2. Soạn đề nghị (nút "Lập đề nghị chấm dứt sớm"): **chọn ngày ở cuối cùng** trên lịch. Lịch chỉ cho chọn ngày cuối của một kỳ thuê (kỳ neo theo ngày bắt đầu hợp đồng, không phải tháng dương lịch), từ hôm nay trở đi và trước khi hết hạn hợp đồng hiện tại. Ví dụ hợp đồng bắt đầu 15/03 thì ngày cuối các kỳ là 14/04, 14/05... Nhập lý do, có thể đính kèm tối đa 5 ảnh/PDF (15 MB/tệp), rồi bấm **"Gửi đề nghị chấm dứt sớm"**.
 3. Đề nghị mới **chỉ kết thúc trọn kỳ thuê**: tiền thuê và phí cố định tính trọn kỳ đã bắt đầu; không tính theo ngày và không nhập khoản hoàn tùy ý. Không cắt qua hóa đơn hoặc khoản tiền thuê đã thu/đang đối soát bao phủ kỳ sau. Phụ lục, gia hạn đang chờ và chênh lệch cọc chưa đối soát phải xử lý trước.
 4. Gửi đề nghị **chưa đổi hạn thuê**. Chủ nhà bấm **"Đồng ý đề nghị chấm dứt sớm"** hoặc từ chối; từ chối hoặc người thuê rút thì ngày kết thúc hiện tại giữ nguyên.
 5. Khi chủ nhà đồng ý, hệ thống **tự tạo phụ lục Word/PDF** thay đổi thời hạn. Hợp đồng gốc và hợp đồng cọc giữ nguyên. Hạn thuê chỉ đổi khi phụ lục được hai bên ký đủ bằng SmartCA và hệ thống kiểm tra đủ hai chữ ký.
-6. Nếu cần, một bên có thể bấm **"Hủy đề nghị đang chờ ký"** khi phụ lục chưa đủ hai chữ ký. Chữ ký đã hoàn tất của một bên được lưu để đối chiếu nhưng không còn hiệu lực áp dụng hạn mới; kết quả ký đến muộn không được áp dụng.
+6. Khi phụ lục chưa đủ hai chữ ký, một bên có thể bấm **"Hủy đề nghị đang chờ ký"**. Nếu HomeSpace đang ghi chữ ký vào PDF, hãy chờ xử lý xong rồi tải lại hồ sơ. Nếu vẫn kẹt, liên hệ hỗ trợ kèm mã hợp đồng. Khi hủy thành công, chữ ký đã hoàn tất của một bên vẫn được lưu để đối chiếu. Hạn thuê không thay đổi và kết quả ký đến muộn không được áp dụng.
 
 Ngày kết thúc **không bao gồm** ngày đó: kết thúc ngày 20/12 thì ngày thuê cuối là 19/12.
 

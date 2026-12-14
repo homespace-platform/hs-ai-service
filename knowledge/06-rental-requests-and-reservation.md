@@ -11,7 +11,7 @@ last_reviewed: 2026-11-29
 
 # Yêu cầu thuê, giữ chỗ, đặt cọc và các bước trước khi nhận nhà
 
-Yêu cầu thuê là cách người thuê báo cho chủ nhà biết mình muốn thuê một tin. Chủ nhà duyệt; nếu đồng ý, phòng được giữ cho bạn và bạn chuyển khoản tiền cọc (và tiền thuê tháng đầu khi đến ngày), ký hợp đồng cọc rồi hợp đồng thuê. Tiền được chuyển trực tiếp từ tài khoản ngân hàng của bạn sang tài khoản của chủ nhà; HomeSpace không nhận, giữ hay xử lý tiền. Yêu cầu thuê chưa phải hợp đồng đã có hiệu lực. Đây là mô tả quy trình phần mềm theo hiện trạng, không phải kết luận pháp lý.
+Người thuê gửi yêu cầu để chủ nhà xét duyệt. Sau khi được chấp thuận, người thuê trả cọc nếu có, thanh toán tháng đầu theo ngày vào ở và ký các hợp đồng tương ứng. Hai bên giao nhận trực tiếp bằng chuyển khoản hoặc tiền mặt. HomeSpace không giữ tiền thuê hay tiền cọc. Yêu cầu thuê chưa phải hợp đồng có hiệu lực.
 
 Các bước bấm chi tiết từng màn hình nằm ở tài liệu 20 ("Hướng dẫn từng bước dành cho người thuê").
 
@@ -56,15 +56,15 @@ Khi chủ nhà bấm chấp thuận:
 
 Bốn bước trước khi bắt đầu thuê hiển thị thành thanh tiến trình trong hồ sơ: "Cọc giữ chỗ", "HĐ cọc" (hợp đồng cọc), "Tiền tháng đầu", "HĐ thuê" (hợp đồng thuê). Mỗi bước có trạng thái "Đã xong", "Đang ở bước này", "Sắp tới" hoặc "Không yêu cầu".
 
-## Tiền cọc và tiền thuê tháng đầu phải chuyển lúc nào?
+## Tiền cọc và tiền thuê tháng đầu phải trả lúc nào?
 
-- Nếu ngày bắt đầu thuê là hôm nay và cọc lớn hơn 0: khoản chuyển đầu tiên gồm tiền cọc và tiền thuê tháng đầu.
-- Nếu ngày bắt đầu còn ở tương lai: chỉ chuyển tiền cọc trước. Khi chủ nhà xác nhận đã nhận cọc, phòng tiếp tục được giữ; hai bên ký hợp đồng cọc ngay, không cần chờ đến ngày vào. Hồ sơ hiện dòng "Chờ đến ngày bắt đầu thuê"; tiền thuê tháng đầu và việc ký hợp đồng thuê mở vào ngày bắt đầu thuê, không thu lại tiền cọc.
-- Nếu tin "Không đặt cọc" hoặc cọc đã thống nhất là 0 đồng: bỏ qua chuyển cọc và hợp đồng cọc ("Không yêu cầu đặt cọc · Bỏ qua hợp đồng cọc"). Nhận nhà hôm nay thì chỉ chuyển tiền thuê tháng đầu; nhận nhà sau thì chờ đến ngày bắt đầu thuê mới mở khoản này. Chưa biết số cọc không được coi là cọc 0 đồng.
+- Nếu ngày bắt đầu thuê là hôm nay và cọc lớn hơn 0: khoản thanh toán đầu tiên gồm tiền cọc và tiền thuê tháng đầu.
+- Nếu ngày bắt đầu còn ở tương lai: chỉ trả cọc trước. Khi chủ nhà xác nhận đã nhận cọc, phòng tiếp tục được giữ; hai bên ký hợp đồng cọc ngay, không cần chờ đến ngày vào. Hồ sơ hiện dòng "Chờ đến ngày bắt đầu thuê"; tiền thuê tháng đầu và việc ký hợp đồng thuê mở vào ngày bắt đầu thuê, không thu lại tiền cọc.
+- Nếu tin "Không đặt cọc" hoặc cọc đã thống nhất là 0 đồng: bỏ qua chuyển cọc và hợp đồng cọc ("Không yêu cầu đặt cọc · Bỏ qua hợp đồng cọc"). Nhận nhà hôm nay thì chỉ trả tiền thuê tháng đầu; nhận nhà sau thì chờ đến ngày bắt đầu thuê mới mở khoản này. Chưa biết số cọc không được coi là cọc 0 đồng.
 - Sau khi chủ nhà xác nhận đã nhận đủ tiền (cọc và tiền tháng đầu), hệ thống tự tạo bản nháp hợp đồng thuê; không có nút tạo thủ công trong luồng bình thường. Nếu bản nháp chưa tạo được (lỗi mẫu hoặc dữ liệu), hệ thống giữ kết quả xác nhận tiền và tự thử lại, không yêu cầu bạn chuyển tiền lần nữa; chờ lâu thì liên hệ hỗ trợ.
-- Báo đã chuyển khoản chưa phải là chủ nhà đã nhận tiền. Chỉ khi chủ nhà bấm xác nhận đã nhận đủ thì khoản đó mới "Đã xác nhận". Nếu chủ nhà không phản hồi quá thời hạn xác nhận (mặc định 24 giờ sau khi bạn báo chuyển), hệ thống tự xác nhận khoản đó (trừ khi khoản đang có khiếu nại hoặc báo tiền mặt không có bằng chứng); chủ nhà nhận cảnh báo trước khi việc này xảy ra. Bạn cũng có thể trả bằng tiền mặt rồi báo; chủ nhà vẫn phải xác nhận đã nhận (xem tài liệu 07).
+- Báo đã trả bằng tiền mặt hoặc chuyển khoản chưa có nghĩa chủ nhà đã nhận. Chủ nhà có thể xác nhận trước khi khách báo, chọn đúng phương thức khi đã nhận đủ. Nếu khách đã báo kèm bằng chứng hợp lệ, hệ thống có thể tự xác nhận sau cảnh báo và khoảng 24 giờ im lặng. Báo tiền mặt không bằng chứng, lần báo bị từ chối hoặc còn chờ khi Admin kết luận cần xử lý thủ công. Khoản đang khiếu nại bị tạm dừng.
 
-Cách chuyển khoản và gửi chứng từ nằm ở tài liệu 20 (phần "Chuyển khoản và báo đã chuyển") và tài liệu 07.
+Báo thanh toán trong hạn trên hồ sơ. Chuyển khoản cần chứng từ. Tiền mặt không cần QR, bằng chứng là tùy chọn. Nếu đã giao tiền nhưng hết hạn, giữ bằng chứng và liên hệ chủ nhà hoặc hỗ trợ, đừng trả lần hai. Xem tài liệu 07 và bước 7 trong tài liệu 20.
 
 ## Làm sao để nhận nhà sớm hơn ngày đã ghi?
 
@@ -74,7 +74,7 @@ Sau khi cọc đã được xác nhận hoặc hồ sơ được miễn cọc, v
 
 - Yêu cầu còn "Chờ duyệt": bấm "Hủy yêu cầu" ở thẻ hoặc ở "Chi tiết yêu cầu thuê". Không ảnh hưởng đến yêu cầu của người khác.
 - Đã được chấp thuận nhưng chưa có khoản chuyển nào được báo hoặc nhận: cả người thuê và chủ nhà vẫn bấm được "Hủy yêu cầu", không cần chờ hết hạn giữ chỗ. Hệ thống hủy nghĩa vụ chưa trả, giải phóng chỗ xe và đưa tin về trạng thái hiển thị phù hợp. Cọc bằng 0 là miễn cọc, không phải đã chuyển tiền.
-- Đã chuyển hoặc đã nhận tiền, hoặc đã có chứng từ bị từ chối hay kết quả ký chưa rõ: không dùng được hủy nhanh. Vào hồ sơ, tab "Hủy / kết thúc", bấm "Đề nghị hủy và hoàn tiền" (hộp thoại yêu cầu nhập "Lý do hủy" tối thiểu 10 ký tự). Chủ nhà chọn "Đồng ý hủy, hoàn tiền" hoặc "Không đồng ý hủy". Khi đồng ý, chủ nhà có nghĩa vụ chuyển khoản hoàn lại từng khoản đã nhận và bạn bấm xác nhận đã nhận tiền hoàn; việc tạo nghĩa vụ hoàn chưa có nghĩa tiền đã được chuyển.
+- Đã chuyển hoặc đã nhận tiền, hoặc đã có chứng từ bị từ chối hay kết quả ký chưa rõ: không dùng được hủy nhanh. Vào hồ sơ, tab "Hủy / kết thúc", bấm "Đề nghị hủy và hoàn tiền" (hộp thoại yêu cầu nhập "Lý do hủy" tối thiểu 10 ký tự). Chủ nhà chọn "Đồng ý hủy, hoàn tiền" hoặc "Không đồng ý hủy". Khi đồng ý, chủ nhà có nghĩa vụ hoàn lại bằng chuyển khoản hoặc tiền mặt từng khoản đã nhận và bạn bấm xác nhận đã nhận tiền hoàn; việc tạo nghĩa vụ hoàn chưa có nghĩa tiền đã được chuyển.
 - Hồ sơ hiển thị quy tắc theo giai đoạn ở khung "Khi nào hủy được, và tiền xử lý thế nào": hợp đồng thuê đã ký đủ hai bên thì không hủy ở đây mà dùng chấm dứt hợp đồng; hợp đồng cọc đã ký đủ nhưng hợp đồng thuê chưa ký đủ thì hủy được nhưng tiền cọc không được hoàn, tiền thuê tháng đầu (nếu chủ nhà đã nhận) được hoàn; các trường hợp còn lại hủy được và hoàn toàn bộ khoản đã nhận.
 
 AI không suy ra tiền đã hoàn hay phòng đã mở chỉ từ việc người dùng nói muốn hủy; cần xem kết quả thực tế trong hồ sơ.

@@ -64,7 +64,7 @@ TOPICS: list[tuple[str, re.Pattern[str]]] = [
     ("terms", re.compile(r"nội thất|trang thiết bị|thiết bị|tiện ích|giá|tiền thuê|phí|điện|nước|điều khoản|chính sách|phạt|số người|\bxe\b|dịch vụ|gửi xe", re.IGNORECASE)),
     ("amendments", re.compile(r"phụ lục|sửa đổi|điều chỉnh|thay đổi", re.IGNORECASE)),
     ("lifecycle", re.compile(r"gia hạn|hết hạn|còn bao lâu|còn mấy ngày|kết thúc|ngày cuối|chấm dứt|trả phòng|thời hạn|bắt đầu|từ ngày", re.IGNORECASE)),
-    ("financial", re.compile(r"hóa đơn|hoá đơn|thanh toán|cọc|hoàn|\bnợ\b|đã trả|quá hạn|chuyển khoản|tất toán|quyết toán", re.IGNORECASE)),
+    ("financial", re.compile(r"hóa đơn|hoá đơn|thanh toán|cọc|hoàn|\bnợ\b|đã trả|quá hạn|chuyển khoản|tiền mặt|tất toán|quyết toán", re.IGNORECASE)),
 ]
 GROUP_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("EQUIPMENT", re.compile(r"nội thất|trang thiết bị|thiết bị", re.IGNORECASE)),
@@ -76,6 +76,14 @@ GROUP_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("OCCUPANCY", re.compile(r"số người", re.IGNORECASE)),
 ]
 RAG_QUERIES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"hợp đồng giấy|tự quản lý|dừng quản lý", re.IGNORECASE), "Muốn dùng hợp đồng giấy và tự quản lý ngoài HomeSpace thì làm sao?"),
+    (re.compile(r"bật lại hóa đơn|bật lại quản lý", re.IGNORECASE), "Làm sao bật lại hóa đơn sau khi tạm dừng?"),
+    (re.compile(r"không hoạt động|tạm dừng phát hành", re.IGNORECASE), "Cả hai bên không dùng HomeSpace nữa có tiếp tục phát hành hóa đơn không?"),
+    (re.compile(r"thắng khiếu nại|bên thắng", re.IGNORECASE), "Bên thắng khiếu nại chọn tiếp tục hay chấm dứt trong thời hạn nào?"),
+    (re.compile(r"khiếu nại.*(?:khoản|tiền|nợ|hóa đơn)|(?:thanh toán|hóa đơn|cộng nợ).*khiếu nại", re.IGNORECASE), "Khoản thanh toán đang khiếu nại có bị cộng nợ hay tự xác nhận sau khi Admin kết luận không?"),
+    (re.compile(r"(?:email|file|pdf).*cọc|cọc.*(?:email|file|pdf)", re.IGNORECASE), "Ký cọc rồi sao chưa thấy file PDF trong email?"),
+    (re.compile(r"hoàn cọc|trả lại cọc", re.IGNORECASE), "Chủ nhà hoàn cọc bằng tiền mặt hoặc chuyển khoản thế nào nếu khách chưa xác nhận?"),
+    (re.compile(r"tiền mặt", re.IGNORECASE), "Cách báo trả và xác nhận tiền mặt khi quên chụp ảnh hoặc bên trả chưa báo?"),
     (re.compile(r"bàn giao|tiếp tục (?:thuê|ký)|khiếu nại|tính theo ngày|chấm dứt sớm", re.IGNORECASE), "Quy trình tiếp tục thuê sau khiếu nại và chấm dứt sớm theo thỏa thuận trên HomeSpace, gồm tính kỳ cuối theo ngày và ký PDF riêng, như thế nào?"),
     (re.compile(r"gia hạn", re.IGNORECASE), "Quy trình gia hạn hợp đồng thuê nhà trên HomeSpace gồm những bước nào và cần điều kiện gì?"),
     (re.compile(r"phụ lục|sửa đổi", re.IGNORECASE), "Quy trình tạo, đề xuất và ký phụ lục sửa đổi hợp đồng trên HomeSpace là gì?"),
