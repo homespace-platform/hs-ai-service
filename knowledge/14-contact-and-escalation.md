@@ -33,4 +33,4 @@ Hiện chưa điền email, số điện thoại, thời gian phản hồi hay S
 
 ## Bổ sung luồng hiện hành ngày 03/11/2026
 
-Xem tài liệu “Xử lý trước thuê và chấm dứt sớm theo thỏa thuận” (16). Chấm dứt sớm không bắt buộc có nợ; khiếu nại đã giải quyết không tự mở ký hoặc xác nhận tiền. PDF thỏa thuận dùng lượt ký riêng. Hệ thống thông báo được xây riêng, không coi mốc hạn là thông báo đã gửi.
+Xem tài liệu “Xử lý trước thuê và chấm dứt sớm theo thỏa thuận” (16). Chấm dứt sớm không bắt buộc có nợ; khiếu nại đã giải quyết không tự mở ký hoặc xác nhận tiền. Khiếu nại thanh toán chỉ tạm dừng đúng khoản đang tranh chấp, các khoản khác vẫn dùng bình thường; khi cần khiếu nại, cung cấp mã hợp đồng hoặc mã hồ sơ và mô tả ngắn, không gửi mật khẩu hay OTP. PDF thỏa thuận dùng lượt ký riêng. Hệ thống thông báo được xây riêng, không coi mốc hạn là thông báo đã gửi.

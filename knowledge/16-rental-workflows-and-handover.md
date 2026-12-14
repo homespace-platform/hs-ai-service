@@ -31,7 +31,7 @@ Chữ ký SmartCA đang xử lý, kết quả ký chưa rõ hoặc khoản chuy�
 
 Khi báo vấn đề từ một đề nghị hoặc thỏa thuận chấm dứt, hệ thống chụp đúng phiên bản nguồn và chứng cứ đã gắn (gồm chứng cứ của bên còn lại) để HomeSpace xem khi tiếp nhận. Bằng chứng chỉ tải lên nhưng chưa gắn vào hồ sơ thì không tự được chia sẻ.
 
-Hai bên trao đổi; khi không thống nhất hoặc hết thời gian xử lý thì chuyển HomeSpace tại mục **"Khiếu nại & hỗ trợ"**. HomeSpace tiếp nhận, có thể yêu cầu bổ sung và ghi kết luận có lịch sử. **Đóng khiếu nại không tự nhận tiền, không xóa nợ, không tự đồng ý tiếp tục thuê, không sửa hợp đồng hay quyết toán.**
+Hai bên trao đổi; khi không thống nhất hoặc hết thời gian xử lý thì chuyển HomeSpace tại mục **"Khiếu nại & hỗ trợ"**. HomeSpace tiếp nhận, có thể yêu cầu bổ sung và ghi kết luận có lịch sử. **Đóng khiếu nại không tự nhận tiền, không xóa nợ, không tự đồng ý tiếp tục thuê, không sửa hợp đồng hay quyết toán.** Với khiếu nại thanh toán có bên thắng, chỉ bên thắng được chọn tiếp tục hoặc chấm dứt trong 7 ngày kể từ kết luận; không chọn thì hợp đồng tự tiếp tục theo thời hạn cũ và cọc giữ nguyên (xem tài liệu 07).
 
 ## Sau khi khiếu nại xong, làm sao để tiếp tục thuê?
 

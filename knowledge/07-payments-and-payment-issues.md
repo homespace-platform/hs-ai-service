@@ -4,14 +4,14 @@ title: Hướng dẫn thanh toán, chứng từ và xử lý sự cố
 audience: [tenant, landlord]
 visibility: public
 status: draft
-version: 0.4.0
+version: 0.5.0
 locale: vi-VN
-last_reviewed: 2026-11-29
+last_reviewed: 2026-12-14
 ---
 
 # Hướng dẫn thanh toán, chứng từ và xử lý sự cố
 
-HomeSpace hỗ trợ luồng **chuyển khoản trực tiếp** giữa người thuê và chủ nhà theo thông tin hiển thị trên từng yêu cầu thanh toán (ngân hàng, số tài khoản, người nhận, số tiền, nội dung chuyển khoản, mã VietQR). **HomeSpace không phải ví điện tử, không nhận hay giữ tiền thuê/cọc**, không tự trích tiền ngân hàng và chưa hỗ trợ thanh toán từng phần cho hóa đơn. Hóa đơn tháng, hoàn cọc, gia hạn xem tài liệu "Hóa đơn hằng tháng, thanh toán, hoàn cọc, gia hạn và phụ lục".
+HomeSpace ghi nhận việc **giao nhận tiền trực tiếp** giữa người thuê và chủ nhà, bằng **chuyển khoản** (có thông tin ngân hàng, số tài khoản, người nhận, số tiền, nội dung chuyển khoản, mã VietQR) hoặc **tiền mặt** (không cần QR). Bên trả và bên nhận phụ thuộc từng khoản: thường người thuê trả chủ nhà, nhưng hoàn cọc hoặc hoàn tiền thì chủ nhà là bên trả. **HomeSpace không phải ví điện tử, không nhận hay giữ tiền thuê/cọc**, không tự trích tiền ngân hàng và chưa hỗ trợ thanh toán từng phần cho hóa đơn. Hóa đơn tháng, hoàn cọc, gia hạn xem tài liệu "Hóa đơn hằng tháng, thanh toán, hoàn cọc, gia hạn và phụ lục".
 
 ## Tài liệu này nói gì và không nói gì?
 
@@ -27,19 +27,19 @@ Tài liệu giải thích quy trình **chung**. Nó không cho biết hóa đơn
 ## Các trạng thái thanh toán nghĩa là gì?
 
 - **"Chưa thanh toán":** đang chờ người trả chuyển khoản.
-- **"Đã báo chuyển · chờ xác nhận":** người trả đã gửi chứng từ; đang chờ người nhận xác nhận.
+- **"Đã báo thanh toán · chờ xác nhận":** người trả đã báo đã chuyển khoản (kèm chứng từ) hoặc đã đưa tiền mặt; đang chờ người nhận xác nhận. Chưa phải đã nhận tiền.
 - **"Đã xác nhận":** người nhận xác nhận đã nhận tiền (hoặc hệ thống tự xác nhận khi người nhận không phản hồi quá hạn).
 - **"Chứng từ chưa được chấp nhận":** người nhận từ chối chứng từ kèm lý do; người trả có thể gửi lại.
 - **"Đã quá hạn":** quá hạn thanh toán mà chưa thanh toán.
 - **"Đã hết hạn"** hoặc **"Đã hủy":** yêu cầu không còn hiệu lực.
 
-Báo đã chuyển khoản **không phải** là đã nhận tiền. Cùng nguyên tắc cho hoàn cọc: "đã báo chuyển hoàn" khác với "người thuê đã xác nhận nhận được".
+Báo đã chuyển khoản hoặc đã trả tiền mặt **không phải** là đã nhận tiền. Cùng nguyên tắc cho hoàn cọc: "đã báo hoàn" khác với "người thuê đã xác nhận nhận được". Mỗi lần xác nhận áp dụng cho toàn bộ số tiền hiện hành; nếu số tiền đổi, cần tải lại và xem số mới.
 
 ## Làm sao để báo đã chuyển khoản và tải chứng từ?
 
 1. Mở yêu cầu thanh toán: trong hợp đồng, tab **"Thanh toán & cọc"** (hóa đơn tháng ở mục "Hóa đơn thuê"); khoản cọc và tiền tháng đầu hiển thị trong hồ sơ yêu cầu thuê và tab "Thanh toán & cọc". Menu **"Thanh toán"** cũng liệt kê các yêu cầu chuyển khoản.
 2. Chuyển khoản đúng **số tiền**, đúng **nội dung chuyển khoản** vào tài khoản người nhận hoặc quét mã VietQR. Có thể bấm sao chép thông tin.
-3. Chọn chứng từ (ảnh hoặc PDF, tối đa 15 MB). Trên web chọn **"Chọn tệp trên thiết bị này"**, hoặc tab **"Tải chứng từ từ điện thoại"** để quét mã QR bằng điện thoại, chọn ảnh/chụp biên lai rồi bấm **"Tải chứng từ lên"** (phiên tải có đồng hồ đếm ngược 10 phút). Trên ứng dụng di động có "Chụp ảnh", "Chọn từ thư viện" hoặc "Chọn tệp (PDF)".
+3. Chọn chứng từ (ảnh, PDF hoặc MP4, tối đa 15 MB). Trên web chọn **"Chọn tệp trên thiết bị này"**, hoặc tab **"Tải chứng từ từ điện thoại"** để quét mã QR bằng điện thoại, chọn ảnh/chụp biên lai rồi bấm **"Tải chứng từ lên"** (phiên tải có đồng hồ đếm ngược 10 phút). Trên ứng dụng di động có "Chụp ảnh", "Chọn từ thư viện" hoặc "Chọn tệp (PDF)".
 4. Bấm **"Tôi đã chuyển khoản"** (nếu bị từ chối trước đó: **"Gửi lại chứng từ"**). **Bắt buộc có chứng từ**, thiếu chứng từ hệ thống báo "Vui lòng tải lên ảnh hoặc tài liệu chứng từ chuyển khoản".
 5. Chờ người nhận xác nhận. Người nhận được thông báo để xác nhận ("Cần xác nhận khoản chuyển tiền").
 
@@ -47,7 +47,64 @@ Báo đã chuyển khoản **không phải** là đã nhận tiền. Cùng nguy�
 
 Người nhận mở khoản thanh toán, đối chiếu chứng từ với tài khoản ngân hàng của mình rồi bấm **"Xác nhận đã nhận tiền"** (với hoàn cọc người thuê bấm "Xác nhận"), hoặc **"Không chấp nhận chứng từ"** và nhập lý do (bắt buộc).
 
-Nếu người nhận **không phản hồi** trong khoảng **24 giờ** kể từ lúc báo chuyển (không xác nhận cũng không từ chối) và hồ sơ không có khiếu nại đang mở, hệ thống **tự xác nhận** đã nhận tiền sau khi nhắc trước. Với khoản hoàn từ chủ nhà cho người thuê (hoàn cọc), thời hạn im lặng là khoảng **72 giờ**. Chứng từ đã bị từ chối thì không tự xác nhận. Khi tự xác nhận, cả hai bên được thông báo và người trả nhận biên nhận.
+Nếu người nhận **không phản hồi** trong khoảng **24 giờ** kể từ lúc báo (không xác nhận cũng không từ chối), lần báo có **chứng từ hợp lệ** và khoản đó không có khiếu nại đang mở, hệ thống **tự xác nhận** đã nhận tiền sau khi nhắc trước. Với hoàn cọc hoặc hoàn tiền ban đầu từ chủ nhà cho người thuê, thời hạn im lặng là khoảng **72 giờ**. Các trường hợp **không tự xác nhận**: chứng từ đã bị từ chối; báo tiền mặt **không kèm bằng chứng** (chờ người nhận xác nhận thủ công, quá hạn chỉ nhắc); khoản đang khiếu nại; lần báo còn chờ tại thời điểm Admin phân xử. Khi tự xác nhận, cả hai bên được thông báo và người trả nhận biên nhận.
+
+## Thanh toán bằng tiền mặt
+
+- Bên trả chọn **"Tiền mặt"**, kiểm tra số tiền và giờ giao rồi bấm **"Báo đã trả tiền mặt"**. Có thể đính kèm ảnh, PDF hoặc MP4 (tối đa 15 MB) làm bằng chứng, hoặc bỏ qua. Màn hình báo "Đã báo trả tiền mặt. Đang chờ bên nhận xác nhận."
+- Bên nhận mở khoản, bấm **"Xác nhận đã nhận đủ"** hoặc từ chối kèm lý do. Báo trả tiền mặt **không có bằng chứng** thì không bao giờ được tự xác nhận, chỉ bên nhận xác nhận thủ công.
+- Tiền mặt không cần quét QR, nhưng hồ sơ vẫn cần tài khoản ngân hàng mặc định như bình thường. Đây là điều kiện chung của hệ thống, không phải vì bắt buộc chuyển khoản.
+- Biên nhận PDF ghi đúng phương thức thực tế (tiền mặt hay chuyển khoản).
+- Nếu bằng chứng có khuôn mặt hoặc giấy tờ tùy thân, nên che bớt; chỉ gửi tệp bạn được phép chia sẻ.
+
+## Bên nhận đã nhận tiền nhưng bên trả chưa bấm báo
+
+Bên nhận không cần chờ. Mở khoản và bấm **"Tôi đã nhận đủ tiền"** (hoặc **"Xác nhận đã nhận tiền"**), chọn đúng hình thức nhận (**"Bạn đã nhận bằng cách nào?"**: tiền mặt hay chuyển khoản). Khoản được xác nhận ngay, bên trả **không** cần gửi yêu cầu hay thanh toán lại. Mỗi khoản chỉ được ghi nhận một lần; nếu mở ở tab hoặc máy khác thì tải lại để thấy trạng thái mới nhất.
+
+## Khoản đầu kỳ hết hạn nhưng đã giao tiền
+
+Nếu bạn đã giao tiền nhưng yêu cầu đã hết hạn, và hồ sơ vẫn còn được chấp thuận, chủ nhà có thể xác nhận đã nhận đủ, **chọn đúng phương thức thực nhận** (tiền mặt hoặc chuyển khoản) và ghi lý do. Hệ thống yêu cầu chọn phương thức để biên nhận không ghi sai. Nếu không còn thao tác được, giữ lại chứng cứ và mở khiếu nại. **Không trả tiền lần hai.**
+
+## Báo sai rồi gửi lại, nhiều thiết bị
+
+- Nếu bên nhận từ chối lần báo, bên trả có thể báo lại. Lần báo mới là một lần báo **riêng**: chỉ chứng từ của lần hiện tại được hiển thị để quyết định; chứng từ lần bị từ chối vẫn lưu trong lịch sử nhưng **không được dùng lại** làm bằng chứng cho lần mới.
+- Khi bên nhận xác nhận hoặc từ chối, hệ thống đối chiếu đúng lần báo họ đang xem. Nếu bên trả đã báo lại ở máy khác, màn hình báo "Khoản thanh toán đã thay đổi. Đóng và tải lại để kiểm tra trước khi tiếp tục." Hãy tải lại rồi xem lần báo mới.
+- Nếu sau khi tải tệp mà màn hình báo tệp chưa được ghi nhận, hãy tải lại và kiểm tra chứng từ hiện có trước khi thao tác tiếp, không gửi trùng.
+
+## Khi một khoản đang có khiếu nại
+
+Khi mở khiếu nại nhóm **Thanh toán** và chọn đúng khoản:
+
+- Khoản đó **bị tạm dừng**: không báo trả, không xác nhận hay từ chối, không tự xác nhận, không hủy, không tính thêm phí chậm và không cộng dồn sang kỳ sau. Màn hình ghi "Khoản này đang có khiếu nại. Tạm dừng thanh toán và xác nhận đến khi có kết quả."
+- **Các khoản khác vẫn dùng bình thường**: hóa đơn tháng sau vẫn phát hành và thanh toán được; vẫn xem và tải hợp đồng, chat và gửi thêm bằng chứng.
+- Sau khi khiếu nại đóng, các thao tác mở lại theo kết luận. **Không truy thu phí chậm** cho những ngày khoản bị tạm dừng.
+- Khoản đang giữ chỗ có khiếu nại sẽ không bị hết hạn giữ chỗ hay bị hủy tự động cho đến khi có kết quả.
+
+## Admin đã phân xử khoản có lần báo đang chờ
+
+Bên nhận cần **tự kiểm tra và xác nhận hoặc từ chối** lần báo còn chờ; hệ thống không tự xác nhận trái kết luận. Cảnh báo tự xác nhận cũ không còn tác dụng. Nếu lần báo bị từ chối, bên trả được báo lại với thời hạn riêng. Biên nhận đã chốt không bị viết lại.
+
+## Bên thắng khiếu nại chọn tiếp tục hay chấm dứt
+
+Khi Admin chọn một bên thắng, **chỉ bên thắng** được chọn **tiếp tục** hoặc **chấm dứt** hợp đồng, trong **7 ngày** kể từ lúc có kết luận. Nếu không chọn, hết 7 ngày hợp đồng **tự tiếp tục theo thời hạn cũ**, tiền cọc giữ nguyên, hệ thống ghi lịch sử và thông báo; các khiếu nại sau đó vẫn được xử lý. Nếu bên thắng chọn chấm dứt: chủ nhà thắng thì phần cọc đang giữ chuyển thành đã giữ lại; người thuê thắng thì chủ nhà phải hoàn cọc. Bàn giao nhà và xác nhận nhận hoàn tiền là các bước riêng. Hệ thống không tự chấm dứt hợp đồng hay tự đổi tiền cọc.
+
+## Hỏi nhanh theo tình huống
+
+**Tôi đưa tiền rồi nhưng quên chụp ảnh thì sao?** Với tiền mặt, vẫn báo được nhưng không có bằng chứng thì chỉ bên nhận xác nhận thủ công, không tự xác nhận. Bạn nên nhắn bên nhận và bổ sung bằng chứng khác (tin nhắn, người làm chứng) nếu có. Với chuyển khoản, chứng từ là bắt buộc: dùng biên lai trong app ngân hàng.
+
+**Tôi đã nhận tiền mặt nhưng khách chưa bấm báo?** Bạn tự bấm "Tôi đã nhận đủ tiền", chọn tiền mặt. Khách không cần làm gì thêm.
+
+**Tôi là chủ nhà, đã trả cọc nhưng khách không xác nhận?** Với hoàn cọc, nếu có chứng từ hợp lệ và khách im lặng, hệ thống tự xác nhận sau khoảng 72 giờ có nhắc trước. Không có bằng chứng hoặc đang khiếu nại thì không tự xác nhận; khi đó nhắn khách, hết cửa sổ xử lý thì mở khiếu nại để Admin xem xét. Không trả lại lần hai.
+
+**Báo sai rồi gửi lại thì có dùng ảnh cũ không?** Không. Mỗi lần báo cần chứng từ của chính lần đó; ảnh lần bị từ chối chỉ lưu lịch sử.
+
+**Đang khiếu nại có bị cộng nợ sang tháng sau không?** Không đối với khoản đang tranh chấp: tạm dừng phí chậm và cộng dồn khoản đó. Hóa đơn khác vẫn phát hành. Không truy thu phí cho thời gian bị tạm dừng.
+
+**Tôi thắng khiếu nại mà không muốn chấm dứt?** Chọn tiếp tục, hoặc không làm gì: sau 7 ngày hợp đồng tự tiếp tục theo thời hạn cũ, cọc giữ nguyên.
+
+**Hai bên muốn dùng hợp đồng giấy hoặc quản lý ngoài HomeSpace?** Hệ thống hỗ trợ chuyển sang quản lý ngoài HomeSpace khi **cả hai bên đồng ý**, áp dụng từ kỳ tiếp theo; im lặng không phải đồng ý. Các khoản đã phát hành giữ nguyên; tiền thuê kỳ đầu khi bật lại và chi phí trong khoảng dừng do hai bên tự thu xếp. Xem tài liệu 22.
+
+**Ký cọc rồi sao chưa thấy file?** Khi hợp đồng cọc ký đủ, mỗi bên nhận email riêng kèm PDF cọc đã ký; khi hợp đồng thuê ký đủ, email kèm PDF hợp đồng thuê và PDF cọc (nếu miễn cọc thì chỉ PDF thuê). Kiểm tra email đã dùng và thư mục spam, hoặc xem PDF trong tab **"Ký số & tài liệu"** của hợp đồng. Nếu vẫn thiếu, liên hệ hỗ trợ kèm mã hợp đồng.
 
 ## Chứng từ và biên nhận PDF
 

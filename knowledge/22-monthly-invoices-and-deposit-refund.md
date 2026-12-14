@@ -39,7 +39,7 @@ Tài liệu mô tả quy trình **chung** đang được triển khai. Hóa đơ
 6. Bấm **"Tôi đã chuyển khoản"**. Màn hình báo "Đã gửi chứng từ. Chờ chủ nhà xác nhận nhận tiền."
 7. Chờ chủ nhà xác nhận. Trạng thái hiển thị "Đã báo chuyển · chờ xác nhận" cho tới khi có kết quả.
 
-Gửi chứng từ là **báo đã chuyển**, chưa phải đã nhận tiền. Tiền chỉ được xem là đã nhận khi chủ nhà xác nhận, hoặc hệ thống tự xác nhận khi chủ nhà không phản hồi quá hạn (xem bên dưới).
+Gửi chứng từ là **báo đã chuyển**, chưa phải đã nhận tiền. Tiền chỉ được xem là đã nhận khi chủ nhà xác nhận, hoặc hệ thống tự xác nhận khi chủ nhà không phản hồi quá hạn (xem bên dưới). Chủ nhà đã nhận tiền cũng có thể tự xác nhận trước mà không cần người thuê báo.
 
 ## Chủ nhà xác nhận hoặc từ chối chứng từ thế nào?
 
@@ -50,7 +50,7 @@ Gửi chứng từ là **báo đã chuyển**, chưa phải đã nhận tiền. 
 
 ## Nếu chủ nhà không xác nhận thì sao?
 
-Sau khi người thuê gửi chứng từ, bên nhận có khoảng **24 giờ** để phản hồi. Hệ thống nhắc bên nhận trước (khoảng 12 giờ). Nếu hết hạn mà **không có phản hồi** (không xác nhận cũng không từ chối) và không có khiếu nại đang mở trên hồ sơ, hệ thống **tự xác nhận đã nhận tiền** và gửi thông báo cho cả hai bên. Chứng từ đã bị từ chối thì không bị tự xác nhận. Vì vậy chủ nhà nên kiểm tra tài khoản và phản hồi đúng hạn.
+Sau khi người thuê gửi chứng từ, bên nhận có khoảng **24 giờ** để phản hồi. Hệ thống nhắc bên nhận trước (khoảng 12 giờ). Nếu hết hạn mà **không có phản hồi** (không xác nhận cũng không từ chối) và không có khiếu nại đang mở trên hồ sơ, hệ thống **tự xác nhận đã nhận tiền** và gửi thông báo cho cả hai bên. Chứng từ đã bị từ chối, báo tiền mặt không kèm bằng chứng, khoản đang khiếu nại hoặc lần báo còn chờ lúc Admin phân xử thì không bị tự xác nhận; bên nhận phải xử lý thủ công. Khi khoản hóa đơn đang khiếu nại, khoản đó tạm dừng phí chậm và không cộng dồn sang kỳ sau; hóa đơn khác vẫn phát hành. Không truy thu phí cho thời gian tạm dừng. Vì vậy chủ nhà nên kiểm tra tài khoản và phản hồi đúng hạn.
 
 ## Chứng từ thanh toán và email
 

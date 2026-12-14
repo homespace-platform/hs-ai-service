@@ -507,7 +507,7 @@ def test_humanize_strips_raw_enum_and_flag_values():
     out = ContractAsk._humanize(raw)
     assert "DRAFT" not in out and "NOT_SIGNED" not in out and "fullySigned" not in out
     assert "bản nháp" in out and "Bạn cần ký." in out
-    assert ContractAsk._humanize("Hợp đồng ở trạng thái TRANSFER_REPORTED") == "Hợp đồng ở trạng thái đã báo chuyển khoản"
+    assert ContractAsk._humanize("Hợp đồng ở trạng thái TRANSFER_REPORTED") == "Hợp đồng ở trạng thái đã báo thanh toán, chờ xác nhận"
 
 
 def test_model_evidence_gets_vietnam_local_time_not_utc():

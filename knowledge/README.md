@@ -8,6 +8,8 @@ Kho tài liệu nguồn cho AI Agent trả lời câu hỏi về HomeSpace. Tron
 
 > **Trạng thái chung: WORKING DRAFT.** Nội dung mô tả tính năng được tổng hợp từ hệ thống hiện tại và cần product owner rà soát trước khi phát hành. Điều khoản, chính sách và nội dung pháp lý trong thư mục này là đề xuất phục vụ phát triển, không phải cam kết hoặc tư vấn pháp lý chính thức.
 
+Cập nhật 14/12/2026: tài liệu `07` (và các điểm liên quan ở `06`, `13`, `14`, `16`, `20`, `22`, `23`) bổ sung thanh toán tiền mặt, bên nhận xác nhận trước, khoản đang khiếu nại bị tạm dừng, không tự xác nhận trái kết luận Admin và hạn 7 ngày của bên thắng. Các file đổi nội dung được nạp thành version mới khi AI khởi động và **thay cả bản Admin đã sửa**; kiểm tra bản Admin trước khi deploy.
+
 Cập nhật 03/11/2026: file `16` bổ sung ba workflow, PDF/ký riêng, tính theo ngày và giới hạn tool AI. Nguồn đã cập nhật; được nạp ở lần khởi động AI kế tiếp.
 
 ## Danh mục

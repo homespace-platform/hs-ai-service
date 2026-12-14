@@ -383,7 +383,7 @@ class ContractAsk:
 
     _ENUM_WORDS = {
         "DRAFT": "bản nháp", "NOT_SIGNED": "chưa ký", "ACTIVE": "đang hiệu lực",
-        "TRANSFER_REPORTED": "đã báo chuyển khoản", "SIGNED_PENDING_EFFECTIVE": "đã ký, chưa tới ngày hiệu lực",
+        "TRANSFER_REPORTED": "đã báo thanh toán, chờ xác nhận", "SIGNED_PENDING_EFFECTIVE": "đã ký, chưa tới ngày hiệu lực",
         "SUPERSEDED": "đã bị thay thế", "REJECTED": "đã bị từ chối", "WITHDRAWN": "đã rút", "EXPIRED": "đã hết hạn",
     }
 

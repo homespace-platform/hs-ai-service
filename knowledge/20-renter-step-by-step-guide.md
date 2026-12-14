@@ -98,7 +98,7 @@ Bạn nhận thông báo "Yêu cầu thuê đã được chấp nhận". Trạng
 5. Bấm "Gửi chứng từ cho bên nhận xác nhận". Khoản chuyển chuyển sang "Đã báo chuyển · chờ xác nhận".
 6. Chủ nhà kiểm tra tài khoản ngân hàng và bấm xác nhận đã nhận đủ tiền. Khi xong, trạng thái thành "Đã xác nhận" và bạn nhận thông báo "Khoản thanh toán đã được xác nhận nhận tiền". Báo chuyển khoản chưa phải là chủ nhà đã nhận tiền.
 7. Nếu chủ nhà chưa nhận được tiền hoặc từ chối chứng từ, hộp thoại hiện "Bên nhận chưa nhận được tiền hoặc từ chối chứng từ" kèm lý do; kiểm tra lại số dư và bấm "Gửi lại chứng từ" (nút "Thanh toán" đổi tên) nếu chưa quá hạn.
-8. Nếu chủ nhà im lặng sau khi bạn báo chuyển quá thời hạn xác nhận (mặc định 24 giờ), hệ thống tự xác nhận khoản đó thay chủ nhà trừ khi hồ sơ đang có khiếu nại.
+8. Nếu chủ nhà im lặng sau khi bạn báo chuyển quá thời hạn xác nhận (mặc định 24 giờ), hệ thống tự xác nhận khoản đó thay chủ nhà trừ khi khoản đang có khiếu nại hoặc bạn chỉ báo tiền mặt mà không có bằng chứng. Bạn cũng có thể chọn trả tiền mặt rồi báo; chủ nhà vẫn cần xác nhận đã nhận.
 
 Số tiền cần chuyển lúc này: nếu nhận nhà hôm nay thì cọc cộng tiền thuê tháng đầu; nếu nhận nhà sau thì chỉ tiền cọc, tiền tháng đầu mở vào ngày bắt đầu thuê; nếu không đặt cọc thì bỏ qua cọc. Các khoản như điện, nước, phí dịch vụ thực tế quyết toán sau, không thu trong khoản ban đầu.
 
@@ -172,7 +172,7 @@ Thông báo chỉ là lịch sử; trạng thái hiện tại xem trong hồ sơ
 | "Bên nhận chưa nhận được tiền hoặc từ chối chứng từ" | Chủ nhà không thấy tiền hoặc chứng từ sai | Kiểm tra sao kê, gửi lại chứng từ đúng, nhắn chủ nhà |
 | Quá hạn ký | Chưa ký trong hạn | Nhắn chủ nhà mở lại hạn; xem tài liệu 06 về xử lý quá hạn |
 | Nút ký SmartCA không bấm được hoặc "Không tìm thấy chứng thư SmartCA hợp lệ cho CCCD của bạn." | Chủ nhà chưa ký, PDF chưa sẵn sàng, hoặc bạn chưa có chứng thư SmartCA cho đúng căn cước | Chờ lượt ký, bấm "Làm mới"; đăng ký SmartCA bằng đúng số căn cước (tài liệu 08) |
-| Đã chuyển tiền nhưng hồ sơ chưa cập nhật | Chủ nhà chưa xác nhận | Đảm bảo đã gửi chứng từ; chờ hoặc nhắn chủ nhà; hệ thống tự xác nhận sau hạn (trừ khi có khiếu nại) |
+| Đã chuyển tiền nhưng hồ sơ chưa cập nhật | Chủ nhà chưa xác nhận | Đảm bảo đã gửi chứng từ; chờ hoặc nhắn chủ nhà; hệ thống tự xác nhận sau hạn nếu có chứng từ hợp lệ và không có khiếu nại; tiền mặt không bằng chứng chờ chủ nhà xác nhận |
 
 ## Trợ lý AI HomeSpace: dùng như thế nào, làm được và không làm được gì?
 

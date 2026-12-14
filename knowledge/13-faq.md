@@ -37,7 +37,7 @@ Có. Đề nghị nhận nhà và bắt đầu hợp đồng sớm được ch�
 
 ## Tôi đã chuyển khoản nhưng yêu cầu vẫn chưa cập nhật?
 
-Giữ chứng từ, kiểm tra thông tin thanh toán và trạng thái trên ứng dụng. Việc bạn báo đã chuyển khoản chưa có nghĩa là người nhận đã xác nhận nhận được tiền. Nếu đã gửi chứng từ nhưng chưa có kết quả, dùng kênh hỗ trợ chính thức. Khi bạn đã đăng nhập, AI có thể đọc trạng thái khoản thanh toán thuộc hợp đồng của bạn để giải thích.
+Giữ chứng từ, kiểm tra thông tin thanh toán và trạng thái trên ứng dụng. Việc bạn báo đã chuyển khoản (hoặc đã trả tiền mặt) chưa có nghĩa là người nhận đã xác nhận nhận được tiền. Nếu bạn là bên nhận và đã nhận tiền, hãy tự bấm xác nhận, không cần chờ bên trả báo. Nếu đã gửi chứng từ nhưng chưa có kết quả, dùng kênh hỗ trợ chính thức. Khi bạn đã đăng nhập, AI có thể đọc trạng thái khoản thanh toán thuộc hợp đồng của bạn để giải thích.
 
 ## Lịch xem nhà đã được xác nhận chưa?
 
@@ -77,7 +77,7 @@ Khả năng chỉnh sửa phụ thuộc trạng thái tin và thao tác đang đ
 
 ## HomeSpace có phải ví điện tử không?
 
-Theo mô hình hiện được rà soát, HomeSpace hỗ trợ luồng chuyển khoản theo hướng dẫn của yêu cầu thanh toán và không phải ví điện tử. Cần product owner xác nhận nội dung này trước khi công bố chính thức.
+Theo mô hình hiện được rà soát, HomeSpace ghi nhận việc giao nhận tiền trực tiếp giữa hai bên, bằng chuyển khoản theo hướng dẫn của yêu cầu thanh toán hoặc bằng tiền mặt, và không phải ví điện tử, không giữ tiền thuê hay tiền cọc. Cần product owner xác nhận nội dung này trước khi công bố chính thức.
 
 ## AI có thể đọc hợp đồng riêng của tôi không?
 

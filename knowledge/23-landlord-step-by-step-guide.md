@@ -115,7 +115,7 @@ Nếu quá hạn ký, trang hiện "Đã quá hạn ký hợp đồng" và chủ
 
 1. Vào hợp đồng, tab "Thanh toán & cọc", mục "Hóa đơn thuê" (hoặc "Lịch sử thanh toán" trong menu). Chọn kỳ ở "Chọn kỳ hóa đơn".
 2. Hệ thống tạo bản nháp hóa đơn vào ngày cuối của mỗi kỳ thuê. Nhập chỉ số điện, nước cuối kỳ và phí phát sinh (nút "Thêm phí phát sinh"), rồi bấm "Chốt và phát hành ngay" hoặc "Lưu bản nháp". Bản nháp đủ dữ liệu sẽ tự phát hành từ 10:00 sáng hôm sau (giờ Việt Nam); thiếu chỉ số thì giữ nháp.
-3. Người thuê chuyển khoản trực tiếp cho bạn và gửi chứng từ. Khi tiền đã vào tài khoản bấm "Xác nhận đã nhận tiền" rồi "Đã nhận đủ"; nếu chứng từ không đúng bấm "Không chấp nhận chứng từ" và gửi lý do.
+3. Người thuê chuyển khoản trực tiếp cho bạn và gửi chứng từ. Khi tiền đã vào tài khoản bấm "Xác nhận đã nhận tiền" rồi "Đã nhận đủ"; nếu chứng từ không đúng bấm "Không chấp nhận chứng từ" và gửi lý do. Khách trả tiền mặt thì bạn bấm "Xác nhận đã nhận đủ" sau khi đã nhận. Nếu bạn nhận tiền mà khách chưa báo, tự bấm "Tôi đã nhận đủ tiền" và chọn đúng cách nhận (tiền mặt hoặc chuyển khoản). Khoản đang khiếu nại thì tạm dừng các thao tác này đến khi có kết quả.
 4. Hóa đơn quá hạn có thể phát sinh phí chậm theo điều khoản đã ký; người thuê có thể xin gia hạn thanh toán và bạn duyệt hoặc từ chối.
 
 ## Kết thúc hợp đồng và hoàn cọc từ phía chủ nhà
@@ -125,6 +125,6 @@ Nếu quá hạn ký, trang hiện "Đã quá hạn ký hợp đồng" và chủ
 3. Bước 1: hoàn tất hóa đơn kỳ cuối (điện, nước, phí; không trừ vào cọc). Có thể "Phát hành hóa đơn bổ sung kỳ cuối" cho chi phí chưa thu.
 4. Bước 2: sau khi nhận lại phòng, nhập các khoản khấu trừ có căn cứ ("+ Thêm khoản khấu trừ", kèm minh chứng nếu có), ghi nội dung quyết toán (ít nhất 10 ký tự), tích xác nhận đã nhận lại phòng, rồi bấm "Gửi đề xuất quyết toán". Nếu không khấu trừ, đề xuất hoàn nguyên cọc.
 5. Người thuê đồng ý hoặc gửi yêu cầu đối soát. Nếu họ chưa đồng ý, bạn đối chiếu minh chứng và gửi đề xuất phiên bản mới.
-6. Sau khi hai bên thống nhất, chủ nhà chuyển khoản hoàn cọc cho người thuê; người thuê xác nhận đã nhận (nếu không phản hồi sau một thời gian, hệ thống tự xác nhận). Người thuê trả thêm (nếu có) thì bạn bấm "Xác nhận đã nhận tiền".
+6. Sau khi hai bên thống nhất, chủ nhà chuyển khoản hoàn cọc cho người thuê; người thuê xác nhận đã nhận (nếu có chứng từ hợp lệ, không khiếu nại và người thuê không phản hồi sau khoảng 72 giờ, hệ thống tự xác nhận). Người thuê trả thêm (nếu có) thì bạn bấm "Xác nhận đã nhận tiền".
 7. Khi hoàn tất, hồ sơ chuyển "Đã hoàn tất quyết toán" và tin đăng của phòng được mở lại.
 Chủ nhà phải phản hồi các đề nghị và khiếu nại trong thời hạn hiển thị trên trang (thường 48 giờ); quá hạn sẽ được đánh dấu cần xử lý.
