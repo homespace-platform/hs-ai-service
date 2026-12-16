@@ -43,9 +43,9 @@ def new_search(question: str, previous: dict[str, Any] | None) -> bool:
         return False
     starts_request = bool(re.search(
         r"^(?:(?:the con|vay con|con)\s+)?(?:(?:toi|minh|em|tui|cho toi|cho minh)\s+)?(?:(?:muon|can)\s+)?"
-        r"(?:(?:tim|kiem|thue)\s+)?(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
+        r"(?:(?:tim|kiem|thue)\s+(?:(?:giup|cho)\s+(?:toi|minh|em|tui)\s+)?)?(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
     explicit_request = bool(re.search(
-        r"\b(?:(?:muon|can)\s+)?(?:tim|kiem|thue)\s+(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
+        r"\b(?:(?:muon|can)\s+)?(?:tim|kiem|thue)\s+(?:(?:giup|cho)\s+(?:toi|minh|em|tui)\s+)?(?:phong|nha|can ho|chung cu|tro|cho o)\b", text))
     if not (starts_request or explicit_request):
         return False
     if re.match(r"^(?:phong|nha|can)\s+(?:so\s+\d+|nay|do|nao)\b", text):
@@ -482,6 +482,11 @@ def _leaf(c: dict[str, Any]) -> dict[str, Any]:
     value = c["value"]
     if isinstance(value, bool):
         value = str(value).lower()
+    if c["field"] == "street" and c["op"] == "contains" and isinstance(value, str):
+        from homespace_ai.application.listing_street import street_variants
+        variants = street_variants(value)
+        if len(variants) > 1:
+            return {"any": [{"field": "street", "op": "contains", "value": variant} for variant in variants]}
     return {"field": c["field"], "op": c["op"], "value": value}
 
 

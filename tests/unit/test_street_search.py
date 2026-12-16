@@ -285,3 +285,33 @@ def test_near_a_street_is_not_reinterpreted_as_on_that_street():
     assert not any(c["field"] == "street" for c in update["constraints"])
     assert update["placeQuery"] == "Phan Văn Trị"
 
+
+def test_street_abbreviation_cmt8_expands_to_canonical_and_matches_both_word_and_digit_variants():
+    from homespace_ai.application.listing_street import street_mentions, street_variants
+
+    assert [name for name, _, _ in street_mentions("tìm giúp tôi nhà ở đường CMT8")] == ["Cách Mạng Tháng Tám"]
+    assert [name for name, _, _ in street_mentions("tìm phòng đường ĐBP, TP.HCM")] == ["Điện Biên Phủ"]
+    assert [name for name, _, _ in street_mentions("tìm căn hộ đường 3/2")] == ["3 Tháng 2"]
+    assert street_variants("CMT8") == ["Cách Mạng Tháng Tám", "Cách Mạng Tháng 8"]
+
+    previous = rs.empty_state() | {
+        "location": {"wardId": "27490", "ward": "Phường Tân Thuận", "cityId": "12", "city": "TP.HCM"},
+        "constraints": [c("category", "eq", "ROOM"), c("rent.monthly_amount", "lt", "4000000")],
+    }
+    assert rs.new_search("tìm giúp tôi nhà ở đường CMT8", previous) is True
+
+    update = normalize("tìm giúp tôi nhà ở đường CMT8", search(c("street", "contains", "CMT8")).arguments,
+                       CAT, None, date(2026, 11, 1))
+    street_constraints = [item for item in update["constraints"] if item["field"] == "street"]
+    assert len(street_constraints) == 1
+    assert street_constraints[0]["value"] == "Cách Mạng Tháng Tám"
+
+    merged = rs.merge(None, update, "tìm giúp tôi nhà ở đường CMT8")
+    payload = rs.core_request(merged, limit=4)
+    assert {
+        "any": [
+            {"field": "street", "op": "contains", "value": "Cách Mạng Tháng Tám"},
+            {"field": "street", "op": "contains", "value": "Cách Mạng Tháng 8"},
+        ]
+    } in payload["where"]["all"]
+
