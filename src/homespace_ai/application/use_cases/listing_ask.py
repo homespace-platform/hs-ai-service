@@ -47,7 +47,7 @@ from homespace_ai.application.conversation_guidance import finish
 
 
 LISTING_SIGNAL = VietnamesePattern(
-    r"\b(tìm|kiếm|còn|so sánh|phòng|căn hộ|chung cư|studio|nhà|trọ|chỗ ở|nơi ở|chỗ thuê|thuê|tin đăng|bài đăng|"
+    r"\b(tìm|kiếm|còn|so sánh|phòng|căn hộ|chung cư|studio|nhà|phòng trọ|nhà trọ|ở trọ|thuê trọ|chỗ ở|nơi ở|chỗ thuê|thuê|tin đăng|bài đăng|"
     r"gửi xe|nội thất|tiện ích|ngân sách|triệu|tr/tháng|giá rẻ|rẻ nhất|ở ghép|ở một mình|thang máy|ban công|"
     r"xem thêm|tin khác|không cần đường|không lọc theo đường|bỏ đường|xóa đường|loại bỏ đường)\b")
 SEARCH_INTENT = VietnamesePattern(
@@ -275,7 +275,9 @@ class ListingAsk:
         if selection == []:
             return self._clarify(request_id, scope, state)
         if selection is None and not contextual and not guidance.profile_update(question) and requested_count(question) is None and not LISTING_SIGNAL.search(question) and not pending and not any(
-                LISTING_SIGNAL.search(item.get("content", "")) for item in history[-2:]):
+                (item.get("role") == "user" or bool(item.get("listingContext")))
+                and LISTING_SIGNAL.search(item.get("content", ""))
+                for item in history[-2:]):
             return None
         if pending and pending["type"] == "TARGET" and pending["candidates"]:
             choice = pick_candidate(question, pending["candidates"])

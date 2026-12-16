@@ -53,18 +53,42 @@ def _extract_procedural_clause(question: str) -> str:
 
 
 def is_procedural_question(question: str) -> bool:
-    """Keep workflow questions out of the live listing and personal-record tools."""
+    """Keep workflow and platform-knowledge questions out of live listing and personal-record tools."""
     text = fold_text(question)
-    if re.search(r"\b(tim|kiem|can thue|muon thue|so sanh|con phong|phong nao|nha nao)\b", text):
-        return False
+    # Real listing search / browse / comparison queries must go to ListingAsk.
+    # Exclude explicit UI/how-to phrasing like "bộ lọc tìm kiếm" or "trên giao diện".
+    if not re.search(r"\b(bo loc tim kiem|tren giao dien|lam sao de|can lam gi)\b", text):
+        if re.search(r"\b(tim|kiem phong|kiem nha|kiem cho|can thue|muon thue|so sanh|con phong|phong nao|nha nao)\b", text):
+            return False
     topic = re.search(
-        r"\b(homespace|tro ly ai|duyet|luot dang|bo loc|yeu thich|lich xem|gio xem|yeu cau thue|"
-        r"chuyen khoan|chung tu|hoa don|hop dong|phu luc|smartca|ky du|mat khau|ho so)\b", text)
+        r"\b(homespace|tro ly ai|duyet|kiem duyet|luot dang|bo loc|yeu thich|lich xem|gio xem|yeu cau thue|"
+        r"chuyen khoan|chung tu|hoa don|hop dong|phu luc|smartca|ky du|nut ky|mat khau|ho so|"
+        r"goi hoi vien|hoi vien|bien nhan|nang cap goi|mua goi|cac goi|ekyc|kyc|cccd|xac minh|xac thuc|"
+        r"blockchain|bang chung|bang dieu khien|chu nha|nguoi thue|dang tin|tin dang|chi nhanh|toa nha|"
+        r"tien coc|thu coc|hoan coc|khau tru coc|hoan tien|thanh toan|tra nha|giao dich thue|chap thuan|"
+        r"tai khoan|ngan hang|email|trung tam tro giup|lien he ho tro|tinh/thanh|phuong/xa|huong dan|"
+        r"khach chua dang nhap|thue phong nay)\b",
+        text,
+    )
     procedure = re.search(
-        r"\b(danh cho|ho tro gi|lam duoc gi|tu quyet dinh|neu|khi|vi sao|lam sao|the nao|o dau|co phai|co nghia|co the|"
-        r"co tu|co ap dung|thi sao|dieu gi|buoc nao|nhung buoc|can tu|khac nhau)\b", text)
-    # A status query about the caller's own record belongs to the authenticated tools.
-    personal_status = re.search(r"\b(cua toi|cua minh|toi da|minh da)\b", text)
+        r"\b(la gi|danh cho|ho tro gi|lam duoc gi|tu quyet dinh|neu|khi|vi sao|tai sao|lam sao|the nao|"
+        r"nhu the nao|ra sao|o dau|khi nao|luc nao|bao nhieu|co phai|co nghia|nghia la|co the|co tu|"
+        r"co ap dung|thi sao|dieu gi|buoc nao|nhung buoc|can tu|can gi|can da|can lam gi|phai lam gi|"
+        r"phai dien gi|thay gi|khac nhau|gom nhung|xem va tai|duoc bao ve|duoc phat hanh|duoc hoan|"
+        r"duoc tao|duoc kiem duyet|co the tat|luon duoc gui|de xem tin|de dung|de luu|de dat|de doi|"
+        r"de xac minh|de ky|de gia han|de cham dut|de huy|de bao|de tro thanh|de duyet|de mua|"
+        r"de dang ky|de them|nen doc)\b",
+        text,
+    )
+    # A status query about the caller's own record belongs to the authenticated tools,
+    # whereas general platform/KYC/privacy questions mentioning "của tôi" still belong to RAG.
+    personal_status = re.search(
+        r"\b(?:hop dong|lich hen|lich xem|yeu cau thue|hoa don|giao dich)\b.{0,25}\b(?:cua toi|cua minh)\b|"
+        r"\b(?:cua toi|cua minh)\b.{0,25}\b(?:da ky|ky chua|duoc duyet|duyet chua|het han|con bao lau|"
+        r"den ngay|trang thai|bao nhieu|xac nhan chua|sap toi)\b|"
+        r"\b(?:toi da|minh da)\s+(?:chuyen|dat|gui|ky|thanh toan)\b.{0,30}\b(?:chua|nhan chua|duoc chua)\b",
+        text,
+    )
     return bool(topic and procedure and not personal_status)
 
 
@@ -157,12 +181,6 @@ async def generate_answer(
     )
     result = None
     is_guest = user.user_id.startswith("guest:")
-    if is_procedural_question(question):
-        result = await use_cases.ask(
-            question=question, user_role="ADMIN" if is_admin else "USER", user_name=user.name,
-            locale="vi-VN", conversation_id=conversation_id, request_id=request_id)
-        result.data_sources = ["RAG"]
-        return finish(result, question, history, "KNOWLEDGE")
     if appointment_context.is_booking_guidance(question):
         # Asking how to book is a knowledge question, even after a room recommendation or an
         # empty personal-appointment result. Never require a day, KYC or an account lookup here.
@@ -172,6 +190,12 @@ async def generate_answer(
         references = appointment_context.listing_references(history)
         if references:
             result.listing_context = dict(references)
+        result.data_sources = ["RAG"]
+        return finish(result, question, history, "KNOWLEDGE")
+    if is_procedural_question(question):
+        result = await use_cases.ask(
+            question=question, user_role="ADMIN" if is_admin else "USER", user_name=user.name,
+            locale="vi-VN", conversation_id=conversation_id, request_id=request_id)
         result.data_sources = ["RAG"]
         return finish(result, question, history, "KNOWLEDGE")
     if question.strip().lower().strip(" .!?…") not in GREETING_TEXTS and appointment_context.classify(question, history) is not None:

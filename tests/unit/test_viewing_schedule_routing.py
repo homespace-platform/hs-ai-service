@@ -213,6 +213,43 @@ async def test_procedural_question_uses_rag_before_listing_or_personal_tools(mon
     assert seen == questions
     assert not agent_ask.is_procedural_question("Tìm phòng trọ ở Gò Vấp dưới 5 triệu")
     assert not agent_ask.is_procedural_question("Hợp đồng của tôi đã ký chưa?")
+    assert not agent_ask.is_procedural_question("Tôi đã chuyển cọc, bên kia nhận chưa?")
+
+
+@pytest.mark.asyncio
+async def test_rag_membership_and_followup_after_rag_answer_never_hijacked_by_listing_intake(monkeypatch):
+    rag_questions = [
+        "Biên nhận gói hội viên xem và tải ở đâu?",
+        "Gói hội viên của HomeSpace là gì?",
+        "Làm sao để mua hoặc nâng cấp gói?",
+        "Tin đăng được kiểm duyệt như thế nào?",
+        "Sau khi chấp thuận, tôi thu cọc và tiền tháng đầu thế nào?",
+        "Vì sao xác minh KYC của tôi thất bại và tôi nên làm gì?",
+        "Làm sao để dùng bộ lọc tìm kiếm?",
+        "Tôi muốn thuê phòng này thì cần làm gì trên giao diện?",
+        "Trung tâm trợ giúp và liên hệ hỗ trợ ở đâu?",
+    ]
+    seen = []
+
+    async def rag(self, **kwargs):
+        seen.append(kwargs["question"])
+        return AskResult("Hướng dẫn từ tài liệu HomeSpace.", "ANSWERED", [], "r")
+
+    monkeypatch.setattr(agent_ask, "get_generative_client", lambda settings: object())
+    monkeypatch.setattr(agent_ask.AskUseCases, "ask", rag)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(gateway_client=None)), headers={})
+    user = UserContext(**{"X-User-Id": "renter", "X-User-Role": "USER"})
+    # Simulate a previous RAG turn whose assistant text mentions "thuê nhà" and "chủ nhà".
+    rag_history = [
+        {"role": "user", "content": "eKYC là gì và vì sao HomeSpace bắt xác minh danh tính?"},
+        {"role": "assistant", "content": "eKYC giúp xác minh danh tính khi thuê nhà và giao dịch với chủ nhà."},
+    ]
+    for question in rag_questions:
+        result = await agent_ask.generate_answer(question, rag_history, request, user, None, get_settings(), None)
+        assert result.data_sources == ["RAG"]
+        assert result.answer_context["domain"] == "KNOWLEDGE"
+        assert "Tôi muốn thuê phòng trọ" not in result.suggested_questions
+    assert seen == rag_questions
 
 
 @pytest.mark.asyncio
