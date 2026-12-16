@@ -39,6 +39,7 @@ Cập nhật 03/11/2026: file `16` bổ sung ba workflow, PDF/ký riêng, tính 
 | `21-vnpt-smartca-signing-guide.md` | Ký số bằng VNPT SmartCA cho người chưa biết | Người thuê, chủ nhà |
 | `22-monthly-invoices-and-deposit-refund.md` | Hóa đơn tháng, hoàn cọc, gia hạn, phụ lục | Người thuê, chủ nhà |
 | `23-landlord-step-by-step-guide.md` | Hướng dẫn từng bước chủ nhà | Chủ nhà |
+| `24-rental-price-suggestions.md` | Gợi ý giá thuê và giới hạn dữ liệu | Người thuê, chủ nhà |
 
 ## Metadata và ingest
 

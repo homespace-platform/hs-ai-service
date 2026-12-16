@@ -1,5 +1,7 @@
 # Tham khảo giá thuê nhà — thiết kế tham khảo và hướng áp dụng cho HomeSpace
 
+> Tài liệu lịch sử. Từ 16/12/2026, trang chủ dùng `/price/area/defaults` và `/price/area/estimate`. Đăng tin và chi tiết tin dùng `/price/estimate`, phần giải thích dùng `/price/explain`. Hai API POST cần thêm `ward_id` và `price_unit`. Xem [điều kiện gợi ý hiện hành](../../knowledge/24-rental-price-suggestions.md).
+
 > Tài liệu nội bộ cho các agent tham gia làm tính năng "Tham khảo giá thuê nhà".
 > Phần 1–4 mô tả **một thiết kế tham khảo** đã được khảo sát (chỉ mô tả hành vi, công thức và dữ liệu; không trích mã nguồn, không nêu tên hệ thống gốc). Phần 5–7 là hướng áp dụng vào HomeSpace.
 > Trạng thái: **khảo sát, chưa duyệt thiết kế**. Chưa có dòng code nào của tính năng này trong HomeSpace. Ngày: 2026-11-29.

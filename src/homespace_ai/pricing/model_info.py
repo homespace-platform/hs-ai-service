@@ -1,6 +1,8 @@
 """Thông tin model giá cho admin: độ tươi và độ chính xác đo lúc train."""
 from datetime import datetime, timezone
 
+from homespace_ai.pricing.estimator import MIN_SAMPLES
+
 STALE_AFTER_DAYS = 30
 
 
@@ -16,6 +18,9 @@ def model_info(bundle: dict, now: datetime | None = None) -> dict:
     days = ((now or datetime.now(timezone.utc)) - trained).days
     ml, base, unseen = m.get("test_ml") or {}, m.get("test_baseline") or {}, m.get("unseen_wards_ml")
     return {
+        "dataNote": bundle.get("data_note", ""), "minSamples": MIN_SAMPLES,
+        "supportedWards": sum(any(n >= MIN_SAMPLES for n in ward.get("samples", {}).values())
+                              for ward in bundle.get("wards", {}).values()),
         "trainedAt": bundle["trained_at"], "daysSinceTrained": days, "staleAfterDays": STALE_AFTER_DAYS,
         "stale": days > STALE_AFTER_DAYS, "sklearnVersion": bundle.get("sklearn_version"),
         "trainRows": m.get("n_train"), "testRows": m.get("n_test"), "heldOutRows": m.get("n_held_out_rows"),

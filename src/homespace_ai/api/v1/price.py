@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field
 
 from homespace_ai.core.api_response import ApiResponse
 from homespace_ai.core.security import UserContext, get_current_user, require_admin
-from homespace_ai.pricing.area_reference import AreaReferenceUnavailable, OutsideTrainingData, area_estimate, form_defaults
-from homespace_ai.pricing.estimator import PriceModelUnavailable, estimate_price, load_bundle
+from homespace_ai.pricing.area_reference import AreaReferenceUnavailable, area_estimate, form_defaults
+from homespace_ai.pricing.estimator import OutsideTrainingData, PriceModelUnavailable, estimate_price, load_bundle
 from homespace_ai.pricing.explain import explain_price
 from homespace_ai.pricing.model_info import model_info
 
@@ -24,6 +24,8 @@ LAT_RANGE, LON_RANGE = (10.35, 11.20), (106.35, 107.05)
 class PriceEstimateRequest(BaseModel):
     """Tên field khớp Core (hs-listing-service)."""
     category: Literal["ROOM", "APARTMENT", "HOUSE"]
+    ward_id: str = Field(min_length=1, max_length=20)
+    price_unit: Literal["MONTH", "ROOM_MONTH"]
     area_m2: float = Field(gt=0, le=2000)
     lat: float = Field(ge=LAT_RANGE[0], le=LAT_RANGE[1])
     lon: float = Field(ge=LON_RANGE[0], le=LON_RANGE[1])
@@ -65,6 +67,8 @@ async def estimate(
 ) -> ApiResponse[PriceEstimateResponse]:
     try:
         result = await asyncio.to_thread(estimate_price, body.model_dump())
+    except OutsideTrainingData as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except PriceModelUnavailable:
         raise HTTPException(status_code=503, detail="Chưa có model gợi ý giá.") from None
     return ApiResponse(result=PriceEstimateResponse(**result))
@@ -106,7 +110,7 @@ async def get_area_defaults(
         form = form_defaults(wardId, category)
         estimate = await asyncio.to_thread(
             area_estimate, wardId, category, form["areaM2"], form["bedroomCount"], form["bathroomCount"], form["furnishingStatus"])
-    except (AreaReferenceUnavailable, PriceModelUnavailable, KeyError, TypeError, ValueError) as error:
+    except (AreaReferenceUnavailable, OutsideTrainingData, PriceModelUnavailable, KeyError, TypeError, ValueError) as error:
         raise _area_unavailable(error) from None
     response.headers["Cache-Control"] = "public, max-age=3600"
     return AreaDefaultsResponse(**form, estimate=AreaEstimateResponse(**estimate))
@@ -144,6 +148,8 @@ async def explain(
 ) -> ApiResponse[PriceExplainResponse]:
     try:
         result = await asyncio.to_thread(lambda: explain_price(body.model_dump(), load_bundle()))
+    except OutsideTrainingData as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except PriceModelUnavailable:
         raise HTTPException(status_code=503, detail="Chưa có model gợi ý giá.") from None
     return ApiResponse(result=PriceExplainResponse(**result))
@@ -167,6 +173,9 @@ class UnseenWards(BaseModel):
 
 
 class ModelInfoResponse(BaseModel):
+    dataNote: str
+    minSamples: int
+    supportedWards: int
     trainedAt: str
     daysSinceTrained: int
     staleAfterDays: int

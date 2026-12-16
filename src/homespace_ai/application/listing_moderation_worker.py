@@ -18,13 +18,13 @@ from homespace_ai.application.listing_moderation import (CATEGORIES, QUESTIONS, 
 from homespace_ai.clients.jev import JevClient
 from homespace_ai.core.config import Settings
 from homespace_ai.discovery.eureka import resolve_app_url
-from homespace_ai.pricing.area_reference import AreaReferenceUnavailable, OutsideTrainingData, area_estimate
-from homespace_ai.pricing.estimator import PriceModelUnavailable
+from homespace_ai.pricing.area_reference import AreaReferenceUnavailable, area_estimate
+from homespace_ai.pricing.estimator import OutsideTrainingData, PriceModelUnavailable
 
 logger = structlog.get_logger(__name__)
 CORE_APP_NAME = "HS-CORE-API"  # spring.application.name=hs-core-api, upper-cased by Eureka
 QUEUE_LIMIT = 10
-MONTHLY_UNITS = {None, "MONTH", "ROOM_MONTH"}  # the price model estimates a whole monthly rent
+MONTHLY_UNITS = {"MONTH", "ROOM_MONTH"}  # the price model estimates a whole monthly rent
 FURNISHING = {"UNFURNISHED", "BASIC", "PARTIALLY_FURNISHED", "FULLY_FURNISHED", "LUXURY"}
 
 
@@ -34,11 +34,11 @@ def price_estimate(item: dict[str, Any]) -> dict[str, Any] | None:
     if (item.get("priceUnit") not in MONTHLY_UNITS or category not in CATEGORIES or not item.get("wardId")
             or not isinstance(area, int | float) or isinstance(area, bool) or area <= 0):
         return None
-    counts = [value if isinstance(value, int) and not isinstance(value, bool) else None
-              for value in (item.get("bedrooms"), item.get("bathrooms"))]
-    furnishing = item.get("furnishing") if item.get("furnishing") in FURNISHING else None
+    furnishing = item.get("furnishing")
+    if furnishing not in FURNISHING:
+        return None
     try:
-        return area_estimate(str(item["wardId"]), category, float(area), counts[0], counts[1], furnishing)
+        return area_estimate(str(item["wardId"]), category, float(area), furnishing_status=furnishing)
     except (OutsideTrainingData, AreaReferenceUnavailable, PriceModelUnavailable, KeyError, TypeError, ValueError):
         return None
 

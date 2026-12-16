@@ -33,6 +33,8 @@ async def test_admin_gets_model_info():
     r = response.json()["result"]
     assert {"trainedAt", "daysSinceTrained", "staleAfterDays", "stale", "sklearnVersion", "trainRows", "testRows",
             "heldOutRows", "overall", "unseenWards", "byCategory", "byZone", "byWardSize"} <= r.keys()
+    assert r["dataNote"] == "simulated" and r["minSamples"] == 10
+    assert r["supportedWards"] == 24
     assert r["staleAfterDays"] == 30 and {"mape", "r2", "baselineMape"} == r["overall"].keys()
     assert r["byCategory"] and {"name", "rows", "mape"} == r["byCategory"][0].keys()
 
