@@ -381,6 +381,30 @@ async def test_followup_search_renders_links_for_small_changes_and_table_only_fo
     assert "| Tiêu chí |" in explicit.answer
 
 
+@pytest.mark.asyncio
+async def test_excluded_streets_are_not_leaked_into_extra_matches_or_total_count_and_single_room_skips_main_advice():
+    question = "Tìm phòng trọ hoặc căn hộ ở phường Gò Vấp, TP.HCM, giá từ 4 đến 7 triệu, nhưng tránh đường Quang Trung và đường Nguyễn Oanh ra"
+    assistant = make_assistant(search(ward="Gò Vấp", city="HCM"), ids=IDS[:3])
+    assistant.tools.details = {
+        IDS[0]: room(IDS[0], title="DEMO Phòng trọ 30 m² tại Đường Phan Văn Trị, Phường Gò Vấp",
+                     address={"ward": "Phường Gò Vấp", "street": "Đường Phan Văn Trị"}),
+        IDS[1]: room(IDS[1], title="DEMO Phòng trọ 30 m² tại Đường Nguyễn Oanh, Phường Gò Vấp",
+                     address={"ward": "Phường Gò Vấp", "street": "Đường Nguyễn Oanh"}),
+        IDS[2]: room(IDS[2], title="Phòng dịch vụ đầy đủ nội thất tại Gò Vấp",
+                     address={"ward": "Phường Gò Vấp", "street": "Nguyễn Oanh"}),
+    }
+    assistant.tools.extra_listings = AsyncMock(return_value=[assistant.tools.details[IDS[1]], assistant.tools.details[IDS[2]]])
+    result = await assistant.try_answer(question, [], "exclude-no-leak")
+    assert result.listing_ids == [IDS[0]]
+    assert "Mình tìm thấy **1 phòng trọ**" in result.answer
+    assert "Nguyễn Oanh" not in result.answer
+    assert "Quang Trung" not in result.answer
+    assert "Phòng dịch vụ đầy đủ nội thất" not in result.answer
+    assert "Các tin khác trong danh sách" not in result.answer
+    assert "Mình gợi ý bạn cân nhắc" not in result.answer
+    assert result.listing_context["hasMore"] is False
+
+
 
 
 

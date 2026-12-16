@@ -688,14 +688,28 @@ class ListingAsk:
         allowed = rs.categories(criteria)
         if allowed:
             full = [item for item in full if item.get("category") in allowed]
-        from homespace_ai.application.listing_street import excluded_street_mentions
-        excluded_streets = [fold_text(name) for name in excluded_street_mentions(question)]
+        from homespace_ai.application.listing_street import excluded_street_mentions, street_variants
+        excluded_names = excluded_street_mentions(question)
+        excluded_streets = [
+            fold_text(variant)
+            for name in excluded_names
+            for variant in street_variants(name)
+        ]
+        def _on_excluded_street(item: dict[str, Any]) -> bool:
+            if not excluded_streets:
+                return False
+            addr = item.get("address") or {}
+            haystack = fold_text(" ".join(str(x or "") for x in (addr.get("street"), addr.get("display"), item.get("title"))))
+            return any(st in haystack for st in excluded_streets)
+        excluded_removed_ids: list[str] = []
         if excluded_streets:
-            def _on_excluded_street(item: dict[str, Any]) -> bool:
-                addr = item.get("address") or {}
-                haystack = fold_text(" ".join(str(x or "") for x in (addr.get("street"), addr.get("display"), item.get("title"))))
-                return any(st in haystack for st in excluded_streets)
-            full = [item for item in full if not _on_excluded_street(item)]
+            kept_full = []
+            for item in full:
+                if _on_excluded_street(item):
+                    excluded_removed_ids.append(item["id"])
+                else:
+                    kept_full.append(item)
+            full = kept_full
         other_area: list[dict[str, Any]] = []
         approx_far_only = False
         approx_target = self._approx_rent_target(criteria)
@@ -716,17 +730,25 @@ class ListingAsk:
             return self._no_results(request_id, persist, criteria, {**result, "total": 0}, changed=len(gone))
         shown_ids = [item["id"] for item in listings]
         persist = rs.record_shown(persist, shown_ids, more=more)
-        effective_total = max(len(listings), result["total"] - len(other_area)) if other_area else result["total"]
+        all_checked = len(ids) >= result["total"]
+        if all_checked and (excluded_removed_ids or other_area or gone):
+            effective_total = len(listings)
+        elif excluded_removed_ids or other_area:
+            effective_total = max(len(listings), result["total"] - len(excluded_removed_ids) - len(other_area))
+        else:
+            effective_total = result["total"]
         extra_matches: list[dict[str, Any]] = []
         remaining_count = effective_total - (len(persist["shown"]["ids"]) if more else len(listings))
         if not more and not within and hasattr(self.tools, "extra_listings"):
             if remaining_count > 0:
                 try:
-                    excluded_extra = list(dict.fromkeys(shown_ids + [item["id"] for item in other_area]))
+                    excluded_extra = list(dict.fromkeys(shown_ids + excluded_removed_ids + [item["id"] for item in other_area]))
                     extra_payload = rs.core_request(criteria, limit=min(remaining_count, 4), exclude_ids=excluded_extra, evidence=False)
                     extra_full = await self.tools.extra_listings(extra_payload, limit=min(remaining_count, 4))
                     if allowed:
                         extra_full = [item for item in extra_full if item.get("category") in allowed]
+                    if excluded_streets:
+                        extra_full = [item for item in extra_full if not _on_excluded_street(item)]
                     if approx_target is not None:
                         max_near = approx_target * Decimal("1.3")
                         for item in extra_full:
@@ -745,8 +767,12 @@ class ListingAsk:
                     or criteria.get("target") or criteria.get("nearby") or criteria.get("alternatives")):
                 try:
                     area_state = rs.empty_state() | {"location": criteria["location"]}
-                    area_payload = rs.core_request(area_state, limit=4, exclude_ids=shown_ids, evidence=False)
-                    other_area = (await self.tools.extra_listings(area_payload, limit=4))[:4]
+                    area_exclude = list(dict.fromkeys(shown_ids + excluded_removed_ids))
+                    area_payload = rs.core_request(area_state, limit=4, exclude_ids=area_exclude, evidence=False)
+                    area_candidates = await self.tools.extra_listings(area_payload, limit=4)
+                    if excluded_streets:
+                        area_candidates = [item for item in area_candidates if not _on_excluded_street(item)]
+                    other_area = area_candidates[:4]
                 except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
                     other_area = []
         checks = {item["listingId"]: item for item in result["evidence"]}
@@ -820,7 +846,8 @@ class ListingAsk:
                                             return None
                                         raise
                             candidates = [item for item in await asyncio.gather(
-                                *(read_candidate(identifier) for identifier in boundary["candidateIds"])) if item is not None]
+                                *(read_candidate(identifier) for identifier in boundary["candidateIds"]))
+                                if item is not None and not _on_excluded_street(item)]
                             boundary_check["readCount"] = len(candidates)
                         except (ListingToolError, HTTPException) as error:
                             self._log_failure(request_id, "boundary_candidates", error, "find_value_opportunity")
@@ -835,13 +862,15 @@ class ListingAsk:
                     if boundary_check["status"] != "SUGGESTED" and len(candidates) < boundary_check["candidateCount"]:
                         boundary_check.update(status="UNAVAILABLE", reason="CANDIDATE_NO_LONGER_PUBLIC")
                 if main:
-                    answer.answer += "\n\n" + value_advice.render_main(main, displayed)
+                    if len(displayed) > 1:
+                        answer.answer += "\n\n" + value_advice.render_main(main, displayed)
                     selected = next(item for item in displayed if item["id"] == main["listingId"])
                     preference_note = value_advice.rent_preference_note(selected, criteria)
                     if preference_note:
                         answer.answer += "\n\n" + preference_note
-                    answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
-                        "fields": [reason["field"] for reason in main["reasons"]]}
+                    if len(displayed) > 1 or preference_note:
+                        answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
+                            "fields": [reason["field"] for reason in main["reasons"]]}
                 elif advice and value_advice.preferred_monthly_rent(criteria) is not None:
                     ref_noun = "bảng trên" if "| Tiêu chí |" in answer.answer else "danh sách trên"
                     answer.answer += f"\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; {ref_noun} vẫn cho thấy giá từng tin để bạn cân nhắc."
@@ -871,7 +900,7 @@ class ListingAsk:
             answer.listing_context = self.context(answer.listing_ids, persist) | references
         answer.listing_context["boundaryCheck"] = boundary_check
         logger.info("listing_boundary_check", request_id=request_id, **boundary_check)
-        answer.listing_context["hasMore"] = result["total"] > len(displayed_ids)
+        answer.listing_context["hasMore"] = effective_total > (len(persist["shown"]["ids"]) if more else len(displayed_ids))
         answer.answer_context = AnswerContext("LISTING", "SEARCH", [], displayed_ids).metadata()
         return answer
 
