@@ -127,3 +127,35 @@ def test_short_category_followup_switches_from_apartment_to_house_and_room():
     update_room = normalize("phòng thì sao?", {}, catalog, merged_house, date(2026, 12, 17))
     merged_room = rs.merge(merged_house, update_room, "phòng thì sao?")
     assert rs.categories(merged_room) == {"ROOM"}
+
+
+@pytest.mark.asyncio
+async def test_empty_target_search_explicitly_suggests_other_categories_when_requested_type_unavailable():
+    from homespace_ai.application.use_cases.listing_ask import ListingAsk
+
+    assistant = ListingAsk.__new__(ListingAsk)
+    house_item = {
+        "id": "33333333-3333-3333-3333-333333333333",
+        "title": "Nhà 2 PN, 2 WC đường Hẻm 62/20 Huỳnh Khương An",
+        "category": "HOUSE",
+        "pricing": {"amount": 14900000, "currency": "VND", "unit": "ROOM_MONTH"},
+        "areaSqm": 120,
+    }
+    assistant.tools = type("Tools", (), {})()
+    assistant.tools.extra_listings = AsyncMock(side_effect=[[], [], [house_item]])
+
+    criteria = rs.empty_state() | {
+        "constraints": [{"field": "category", "op": "eq", "value": "APARTMENT", "strength": "hard"}],
+        "location": {"cityId": "79", "city": "Thành phố Hồ Chí Minh"},
+        "target": {
+            "placeId": "22222222-2222-2222-2222-222222222222",
+            "name": "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh",
+            "radiusMeters": 2000,
+        },
+    }
+    payload = rs.core_request(criteria, limit=6)
+    ref_block = await assistant._empty_reference_links(criteria, payload)
+
+    assert "Hiện chưa có Căn hộ gần Đại Học Công Nghiệp Thành Phố Hồ Chí Minh" in ref_block
+    assert "các loại hình khác (Nhà nguyên căn)" in ref_block
+    assert "đổi sang tìm **Nhà nguyên căn**" in ref_block

@@ -1220,6 +1220,27 @@ class ListingAsk:
                             blocks.append("\n".join([header] + [listing_link_line(item) for item in near_items[:4]]))
                     except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
                         pass
+        cat_labels = {"ROOM": "Phòng trọ", "APARTMENT": "Căn hộ", "HOUSE": "Nhà nguyên căn"}
+
+        def _requested_cat_text(cat_list: list[dict[str, Any]]) -> str:
+            vals: list[str] = []
+            for c in cat_list:
+                v = c.get("value")
+                items = v if isinstance(v, list) else [v]
+                for code in items:
+                    label = cat_labels.get(str(code).upper())
+                    if label and label not in vals:
+                        vals.append(label)
+            return "/".join(vals)
+
+        def _found_cat_text(items: list[dict[str, Any]]) -> str:
+            vals: list[str] = []
+            for item in items:
+                label = cat_labels.get(str(item.get("category") or "").upper())
+                if label and label not in vals:
+                    vals.append(label)
+            return ", ".join(vals)
+
         target = criteria.get("target")
         if not blocks and target and target.get("placeId"):
             old_r = target.get("radiusMeters") or 2000
@@ -1242,6 +1263,7 @@ class ListingAsk:
             if not blocks:
                 try:
                     cat_constraints = [deepcopy(c) for c in (criteria.get("constraints") or []) if c.get("field") == "category"]
+                    switched_category = False
                     relaxed_target = rs.empty_state() | {
                         "target": {**deepcopy(target), "radiusMeters": max(old_r, 5000)},
                         "constraints": cat_constraints,
@@ -1250,6 +1272,7 @@ class ListingAsk:
                     near_target_items = [item for item in await self.tools.extra_listings(rs.core_request(relaxed_target, limit=4, evidence=False), limit=4)
                                          if item["id"] not in seen_ids]
                     if not near_target_items and cat_constraints:
+                        switched_category = True
                         relaxed_any = rs.empty_state() | {
                             "target": {**deepcopy(target), "radiusMeters": max(old_r, 5000)},
                             "sort": "target_distance",
@@ -1258,8 +1281,16 @@ class ListingAsk:
                                              if item["id"] not in seen_ids]
                     if near_target_items:
                         seen_ids.update(item["id"] for item in near_target_items)
-                        header = f"**Một số tin khác gần {target_name} (trong bán kính 5 km) bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"
-                        blocks.append("\n".join([header] + [listing_link_line(item) for item in near_target_items[:4]]))
+                        req_cat = _requested_cat_text(cat_constraints)
+                        found_cats = _found_cat_text(near_target_items)
+                        if switched_category and req_cat:
+                            other_part = f" ({found_cats})" if found_cats else ""
+                            header = f"**Hiện chưa có {req_cat} gần {target_name} (trong bán kính 5 km). Bạn có thể tham khảo các loại hình khác{other_part} gần khu vực này:**"
+                            tail = f"\nNếu bạn muốn đổi sang tìm **{found_cats or 'loại hình khác'}** gần {target_name}, cứ nhắn mình nhé!"
+                            blocks.append("\n".join([header] + [listing_link_line(item) for item in near_target_items[:4]]) + tail)
+                        else:
+                            header = f"**Một số tin khác gần {target_name} (trong bán kính 5 km) bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"
+                            blocks.append("\n".join([header] + [listing_link_line(item) for item in near_target_items[:4]]))
                 except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
                     pass
         location = criteria.get("location") or {}
@@ -1278,20 +1309,31 @@ class ListingAsk:
         if not blocks and location:
             try:
                 cat_constraints = [deepcopy(c) for c in (criteria.get("constraints") or []) if c.get("field") == "category"]
+                switched_category = False
                 area_items = []
                 if cat_constraints:
                     cat_area_state = rs.empty_state() | {"location": location, "constraints": cat_constraints}
                     area_items = await self.tools.extra_listings(rs.core_request(cat_area_state, limit=4, evidence=False), limit=4)
                 if not area_items:
+                    switched_category = bool(cat_constraints)
                     area_state = rs.empty_state() | {"location": location}
                     area_payload = rs.core_request(area_state, limit=4, evidence=False)
                     area_items = await self.tools.extra_listings(area_payload, limit=4)
                 if not area_items and location.get("wardId") and location.get("cityId"):
+                    switched_category = False
                     city_only = rs.empty_state() | {"location": {"cityId": location["cityId"], "city": location.get("city", "")}, "constraints": cat_constraints}
                     area_items = await self.tools.extra_listings(rs.core_request(city_only, limit=4, evidence=False), limit=4)
                 if area_items:
-                    header = "**Một số tin khác cùng khu vực bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"
-                    blocks.append("\n".join([header] + [listing_link_line(item) for item in area_items[:4]]))
+                    req_cat = _requested_cat_text(cat_constraints)
+                    found_cats = _found_cat_text(area_items)
+                    if switched_category and req_cat:
+                        other_part = f" ({found_cats})" if found_cats else ""
+                        header = f"**Hiện chưa có {req_cat} tại khu vực này. Bạn có thể tham khảo các loại hình khác{other_part} cùng khu vực:**"
+                        tail = f"\nNếu bạn muốn đổi sang tìm **{found_cats or 'loại hình khác'}** tại khu vực này, cứ nhắn mình nhé!"
+                        blocks.append("\n".join([header] + [listing_link_line(item) for item in area_items[:4]]) + tail)
+                    else:
+                        header = "**Một số tin khác cùng khu vực bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"
+                        blocks.append("\n".join([header] + [listing_link_line(item) for item in area_items[:4]]))
             except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
                 pass
         return "\n\n".join(blocks)
