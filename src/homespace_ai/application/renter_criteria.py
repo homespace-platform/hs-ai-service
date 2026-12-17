@@ -224,11 +224,21 @@ def vehicles(question: str) -> dict[str, int]:
 def mentioned_categories(question: str) -> list[str]:
     text = fold_text(question)
     found = []
-    if re.search(r"\bnha nguyen can\b|\bnha rieng\b|\bthue nguyen can\b|\bnha pho\b", text):
+    if re.search(
+        r"\bnha nguyen can\b|\bnha rieng\b|\bthue nguyen can\b|\bnha pho\b|"
+        r"\b(?:con\s+|doi\s+sang\s+|chuyen\s+sang\s+|thu\s+)?nha\s+thi\s+sao\b|"
+        r"^\s*(?:con\s+|doi\s+sang\s+|chuyen\s+sang\s+)?nha(?:\s+(?:di|thu|nhe|nha))?\s*[?!.]*$",
+        text,
+    ):
         found.append("HOUSE")
     if re.search(r"\bcan ho\b|\bchung cu\b|\bstudio\b|\bcondotel\b", text):
         found.append("APARTMENT")
-    if re.search(r"\bphong tro\b|\bnha tro\b|\bday tro\b|\btro\b(?!\s*(?:ly|xuong|len|lai|thanh|ve|giup|nen|choi))", text):
+    if re.search(
+        r"\bphong tro\b|\bnha tro\b|\bday tro\b|\btro\b(?!\s*(?:ly|xuong|len|lai|thanh|ve|giup|nen|choi))|"
+        r"\b(?:con\s+|doi\s+sang\s+|chuyen\s+sang\s+|thu\s+)?phong\s+thi\s+sao\b|"
+        r"^\s*(?:con\s+|doi\s+sang\s+|chuyen\s+sang\s+)?phong(?:\s+(?:di|thu|nhe|nha))?\s*[?!.]*$",
+        text,
+    ):
         found.append("ROOM")
     return found
 

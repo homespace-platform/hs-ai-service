@@ -18,7 +18,11 @@ def _sample_catalog() -> SearchCatalog:
                     "kind": "ENUM",
                     "operators": ["eq", "in"],
                     "categories": [],
-                    "values": [{"code": "ROOM", "label": "Phòng trọ"}],
+                    "values": [
+                        {"code": "ROOM", "label": "Phòng trọ"},
+                        {"code": "HOUSE", "label": "Nhà nguyên căn"},
+                        {"code": "APARTMENT", "label": "Căn hộ"},
+                    ],
                     "label": "Loại hình",
                 }
             ],
@@ -103,3 +107,23 @@ async def test_empty_target_search_widens_radius_to_5km_before_city_fallback():
         {"placeId": "22222222-2222-2222-2222-222222222222", "radiusMeters": 5000}
     ]
     assert sent_payload["sort"] == "target_distance"
+
+
+def test_short_category_followup_switches_from_apartment_to_house_and_room():
+    catalog = _sample_catalog()
+    prev = rs.empty_state() | {
+        "constraints": [{"field": "category", "op": "eq", "value": "APARTMENT", "strength": "hard"}],
+        "target": {
+            "placeId": "22222222-2222-2222-2222-222222222222",
+            "name": "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh",
+            "radiusMeters": 2000,
+        },
+    }
+    update_house = normalize("nhà thì sao", {}, catalog, prev, date(2026, 12, 17))
+    merged_house = rs.merge(prev, update_house, "nhà thì sao")
+    assert rs.categories(merged_house) == {"HOUSE"}
+    assert merged_house["target"]["placeId"] == "22222222-2222-2222-2222-222222222222"
+
+    update_room = normalize("phòng thì sao?", {}, catalog, merged_house, date(2026, 12, 17))
+    merged_room = rs.merge(merged_house, update_room, "phòng thì sao?")
+    assert rs.categories(merged_room) == {"ROOM"}
