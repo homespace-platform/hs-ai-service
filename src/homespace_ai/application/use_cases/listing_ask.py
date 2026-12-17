@@ -1220,6 +1220,48 @@ class ListingAsk:
                             blocks.append("\n".join([header] + [listing_link_line(item) for item in near_items[:4]]))
                     except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
                         pass
+        target = criteria.get("target")
+        if not blocks and target and target.get("placeId"):
+            old_r = target.get("radiusMeters") or 2000
+            old_r_label = f"{old_r / 1000:g}".replace(".", ",")
+            target_name = target.get("name", "địa điểm bạn chọn")
+            if old_r < 5000:
+                try:
+                    wider = deepcopy(criteria)
+                    wider["target"]["radiusMeters"] = 5000
+                    wider["nearby"] = []
+                    wider["sort"] = "target_distance"
+                    wider_items = [item for item in await self.tools.extra_listings(rs.core_request(wider, limit=4, evidence=False), limit=4)
+                                   if item["id"] not in seen_ids]
+                    if wider_items:
+                        seen_ids.update(item["id"] for item in wider_items)
+                        header = f"**Trong bán kính {old_r_label} km quanh {target_name} chưa có tin khớp, bạn có thể tham khảo các tin phù hợp trong bán kính 5 km:**"
+                        blocks.append("\n".join([header] + [listing_link_line(item) for item in wider_items[:4]]))
+                except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                    pass
+            if not blocks:
+                try:
+                    cat_constraints = [deepcopy(c) for c in (criteria.get("constraints") or []) if c.get("field") == "category"]
+                    relaxed_target = rs.empty_state() | {
+                        "target": {**deepcopy(target), "radiusMeters": max(old_r, 5000)},
+                        "constraints": cat_constraints,
+                        "sort": "target_distance",
+                    }
+                    near_target_items = [item for item in await self.tools.extra_listings(rs.core_request(relaxed_target, limit=4, evidence=False), limit=4)
+                                         if item["id"] not in seen_ids]
+                    if not near_target_items and cat_constraints:
+                        relaxed_any = rs.empty_state() | {
+                            "target": {**deepcopy(target), "radiusMeters": max(old_r, 5000)},
+                            "sort": "target_distance",
+                        }
+                        near_target_items = [item for item in await self.tools.extra_listings(rs.core_request(relaxed_any, limit=4, evidence=False), limit=4)
+                                             if item["id"] not in seen_ids]
+                    if near_target_items:
+                        seen_ids.update(item["id"] for item in near_target_items)
+                        header = f"**Một số tin khác gần {target_name} (trong bán kính 5 km) bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"
+                        blocks.append("\n".join([header] + [listing_link_line(item) for item in near_target_items[:4]]))
+                except (ListingToolError, HTTPException, ValueError, TypeError, KeyError):
+                    pass
         location = criteria.get("location") or {}
         if not blocks and location.get("wardId") and location.get("cityId"):
             try:
@@ -1235,11 +1277,17 @@ class ListingAsk:
                 pass
         if not blocks and location:
             try:
-                area_state = rs.empty_state() | {"location": location}
-                area_payload = rs.core_request(area_state, limit=4, evidence=False)
-                area_items = await self.tools.extra_listings(area_payload, limit=4)
+                cat_constraints = [deepcopy(c) for c in (criteria.get("constraints") or []) if c.get("field") == "category"]
+                area_items = []
+                if cat_constraints:
+                    cat_area_state = rs.empty_state() | {"location": location, "constraints": cat_constraints}
+                    area_items = await self.tools.extra_listings(rs.core_request(cat_area_state, limit=4, evidence=False), limit=4)
+                if not area_items:
+                    area_state = rs.empty_state() | {"location": location}
+                    area_payload = rs.core_request(area_state, limit=4, evidence=False)
+                    area_items = await self.tools.extra_listings(area_payload, limit=4)
                 if not area_items and location.get("wardId") and location.get("cityId"):
-                    city_only = rs.empty_state() | {"location": {"cityId": location["cityId"], "city": location.get("city", "")}}
+                    city_only = rs.empty_state() | {"location": {"cityId": location["cityId"], "city": location.get("city", "")}, "constraints": cat_constraints}
                     area_items = await self.tools.extra_listings(rs.core_request(city_only, limit=4, evidence=False), limit=4)
                 if area_items:
                     header = "**Một số tin khác cùng khu vực bạn có thể tham khảo thêm (chưa đáp ứng đủ toàn bộ tiêu chí):**"

@@ -1,0 +1,105 @@
+from datetime import date
+from unittest.mock import AsyncMock
+
+import pytest
+
+from homespace_ai.application.listing_catalog import SearchCatalog
+from homespace_ai.application.renter_criteria import normalize
+from homespace_ai.application import renter_search_state as rs
+
+
+def _sample_catalog() -> SearchCatalog:
+    return SearchCatalog(
+        {
+            "version": 2,
+            "fields": [
+                {
+                    "code": "category",
+                    "kind": "ENUM",
+                    "operators": ["eq", "in"],
+                    "categories": [],
+                    "values": [{"code": "ROOM", "label": "Phòng trọ"}],
+                    "label": "Loại hình",
+                }
+            ],
+            "sorts": ["newest", "target_distance"],
+            "nearbyKinds": [
+                {"code": "UNIVERSITY", "label": "Cao đẳng/Đại học", "group": "EDUCATION"},
+                {"code": "SUPERMARKET", "label": "Siêu thị", "group": "SHOPPING"},
+                {"code": "HOSPITAL", "label": "Bệnh viện", "group": "HEALTHCARE"},
+            ],
+        }
+    )
+
+
+def test_drops_redundant_nearby_university_when_place_is_a_named_university():
+    catalog = _sample_catalog()
+    update = normalize(
+        "tìm phòng trọ ở gần trường đại học công nghiệp tphcm",
+        {
+            "constraints": [{"field": "category", "op": "eq", "value": "ROOM", "strength": "hard"}],
+            "place": {"query": "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh", "radiusMeters": 2000},
+            "nearby": [{"kind": "UNIVERSITY", "radiusMeters": 2000}],
+        },
+        catalog,
+        None,
+        date(2026, 12, 17),
+    )
+    assert update["placeQuery"] == "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh"
+    assert update["nearby"] == []
+
+
+def test_keeps_separate_nearby_kind_alongside_named_university():
+    catalog = _sample_catalog()
+    update = normalize(
+        "tìm phòng trọ gần đại học công nghiệp tphcm và gần siêu thị",
+        {
+            "constraints": [{"field": "category", "op": "eq", "value": "ROOM", "strength": "hard"}],
+            "place": {"query": "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh", "radiusMeters": 2000},
+            "nearby": [
+                {"kind": "UNIVERSITY", "radiusMeters": 2000},
+                {"kind": "SUPERMARKET", "radiusMeters": 2000},
+            ],
+        },
+        catalog,
+        None,
+        date(2026, 12, 17),
+    )
+    assert update["placeQuery"] == "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh"
+    assert update["nearby"] == [{"kind": "SUPERMARKET", "group": None, "radiusMeters": 2000}]
+
+
+@pytest.mark.asyncio
+async def test_empty_target_search_widens_radius_to_5km_before_city_fallback():
+    from homespace_ai.application.use_cases.listing_ask import ListingAsk
+
+    assistant = ListingAsk.__new__(ListingAsk)
+    wider_room = {
+        "id": "11111111-1111-1111-1111-111111111111",
+        "title": "Phòng trọ gần ĐH Công Nghiệp 3.2 triệu",
+        "pricing": {"amount": 3200000, "currency": "VND", "unit": "ROOM_MONTH"},
+        "areaSqm": 22,
+    }
+    assistant.tools = type("Tools", (), {})()
+    assistant.tools.extra_listings = AsyncMock(return_value=[wider_room])
+
+    criteria = rs.empty_state() | {
+        "constraints": [{"field": "category", "op": "eq", "value": "ROOM", "strength": "hard"}],
+        "location": {"cityId": "79", "city": "Thành phố Hồ Chí Minh"},
+        "target": {
+            "placeId": "22222222-2222-2222-2222-222222222222",
+            "name": "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh",
+            "radiusMeters": 2000,
+        },
+    }
+    payload = rs.core_request(criteria, limit=6)
+    ref_block = await assistant._empty_reference_links(criteria, payload)
+
+    assert "trong bán kính 5 km" in ref_block
+    assert "Đại Học Công Nghiệp Thành Phố Hồ Chí Minh" in ref_block
+    assert "Phòng trọ gần ĐH Công Nghiệp 3.2 triệu" in ref_block
+    sent_payload = assistant.tools.extra_listings.await_args_list[0].args[0]
+    assert sent_payload["nearbyAll"] == [
+        {"placeId": "22222222-2222-2222-2222-222222222222", "radiusMeters": 5000}
+    ]
+    assert sent_payload["sort"] == "target_distance"

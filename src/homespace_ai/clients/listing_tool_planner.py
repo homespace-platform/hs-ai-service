@@ -211,6 +211,7 @@ def _instructions(catalog: SearchCatalog, settings: Settings, nearby_enabled: bo
             "to pending TARGET. You may expand a standard abbreviation to its full name, but never invent its ID/coordinates or discard an address. "
             "No alias list is required for specific institutions. Ambiguous campuses must be clarified from Core candidates. "
             "A named target is already a location: do not also invent a ward/city or require an administrative location. "
+            "When place.query names a specific school, hospital, supermarket, market, station or workplace, NEVER also add a redundant nearby.kind/nearby.group for that same place's category (e.g. do NOT add nearby.kind=university when place.query is already a university); only add nearby if the customer explicitly asked for an additional separate POI type. "
             "Preserve all prior criteria and target on 'xem thêm' or price/occupant refinements; do not replace the POI with a title keyword. "
             f"Default radius {settings.nearby_default_radius_m} m; honor an explicit radius up to 5000. 'Gần nhất' to that place = sort target_distance. "
             "Generic 'gần siêu thị/bệnh viện/trường đại học' uses nearby.kind (exact type, not the broad group): " + kinds +

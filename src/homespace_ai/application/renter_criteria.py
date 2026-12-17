@@ -545,6 +545,54 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
     nearby = []
     sports_requested = False
     kinds = {k["code"]: k for k in catalog.kinds}
+    place_folded = fold_text(place_text).strip() if place_text else ""
+    residual_text = text
+    if place_folded:
+        residual_text = re.sub(
+            r"\b(?:truong|benh vien|sieu thi|cho|cong vien|ben xe|ga|tram)\s+" + re.escape(place_folded),
+            " ",
+            residual_text,
+        )
+        residual_text = residual_text.replace(place_folded, " ")
+        # Also remove abbreviated institution words that overlap the resolved place name.
+        for short_word in ("truong dai hoc", "dai hoc", "cao dang", "benh vien", "sieu thi", "cong vien", "ben xe"):
+            if short_word in place_folded:
+                residual_text = re.sub(r"\b" + re.escape(short_word) + r"\b", " ", residual_text)
+
+    def _is_redundant_with_place(kind_code: str | None, group_code: str | None) -> bool:
+        if not place_folded:
+            return False
+        tokens: list[str] = []
+        if kind_code and kind_code in kinds:
+            label = fold_text(str(kinds[kind_code].get("label") or ""))
+            tokens.extend(t.strip() for t in re.split(r"[/,;()]+", label) if len(t.strip()) >= 3)
+            code_l = kind_code.lower()
+            if any(w in code_l for w in ("univ", "college", "school", "edu")):
+                tokens.extend(["dai hoc", "cao dang", "truong"])
+            elif any(w in code_l for w in ("hosp", "clinic", "health")):
+                tokens.extend(["benh vien", "phong kham"])
+            elif any(w in code_l for w in ("market", "super", "mall")):
+                tokens.extend(["sieu thi", "cho", "trung tam thuong mai"])
+            elif "park" in code_l:
+                tokens.append("cong vien")
+            elif any(w in code_l for w in ("bus", "station", "metro")):
+                tokens.extend(["ben xe", "nha ga", "tram"])
+        elif group_code:
+            g = group_code.upper()
+            if g == "EDUCATION":
+                tokens.extend(["dai hoc", "cao dang", "truong"])
+            elif g == "HEALTHCARE":
+                tokens.extend(["benh vien", "phong kham"])
+            elif g == "SHOPPING":
+                tokens.extend(["sieu thi", "cho", "trung tam thuong mai"])
+            elif g == "TRANSPORT":
+                tokens.extend(["ben xe", "nha ga", "tram"])
+        matched_in_place = [t for t in set(tokens) if t and t in place_folded]
+        if not matched_in_place:
+            return False
+        # Redundant unless the customer explicitly mentioned that category again outside place_text.
+        return not any(re.search(r"\b" + re.escape(t) + r"\b", residual_text) for t in matched_in_place)
+
     for item in args.get("nearby") or []:
         if not isinstance(item, dict):
             continue
@@ -552,10 +600,14 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
         if item.get("kind"):
             if item["kind"] not in kinds:
                 raise CatalogError("INVALID_NEARBY", "nearby.kind", "Unknown nearby kind", sorted(kinds))
+            if _is_redundant_with_place(item["kind"], None):
+                continue
             nearby.append({"kind": item["kind"], "group": None, "radiusMeters": radius})
         elif item.get("group") == "SPORTS":
             sports_requested = True
         elif item.get("group"):
+            if _is_redundant_with_place(None, item["group"]):
+                continue
             nearby.append({"kind": None, "group": item["group"], "radiusMeters": radius})
     unsupported = [u for u in args.get("unsupported") or [] if isinstance(u, dict) and isinstance(u.get("code"), str)]
     if sports_requested and not any(u["code"] == "NEARBY_SPORTS" for u in unsupported):
