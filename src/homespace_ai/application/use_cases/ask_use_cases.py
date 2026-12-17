@@ -7,6 +7,11 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from homespace_ai.clients.generative import BaseGenerativeClient, GenerationUnavailableError
+from homespace_ai.application.prompt_guard import (
+    OFF_TOPIC_REFUSAL_ANSWER,
+    check_security_guardrail,
+    is_clearly_off_topic,
+)
 from homespace_ai.application.vietnamese_text import fold_text
 from homespace_ai.core.config import Settings
 from homespace_ai.knowledge.ingestion.embedder import BaseEmbeddingAdapter
@@ -117,6 +122,15 @@ class AskUseCases:
         req_id = request_id or str(uuid.uuid4())
         audience = "ADMIN" if (user_role or "").upper() == "ADMIN" else "USER"
 
+        security_refusal = check_security_guardrail(question)
+        if security_refusal is not None:
+            return AskResult(
+                answer=security_refusal,
+                status="OUT_OF_SCOPE",
+                citations=[],
+                request_id=req_id,
+            )
+
         normalized_question = question.strip().lower().strip(" .!?…")
         if normalized_question in GREETINGS:
             name = " ".join((user_name or "").split())[:80]
@@ -125,8 +139,16 @@ class AskUseCases:
                 answer=(f"{greeting} Mình là trợ lý HomeSpace. "
                         "Bạn muốn tìm hiểu về thuê nhà, cho thuê, hợp đồng hay thanh toán?"
                         if audience == "USER" else
-                        f"{greeting} Mình là trợ lý HomeSpace. Bạn có thể hỏi mình về HomeSpace hoặc bất kỳ chủ đề nào khác."),
+                        f"{greeting} Mình là trợ lý HomeSpace. Bạn muốn hỏi về tìm phòng, hợp đồng, thanh toán hay quy trình vận hành HomeSpace?"),
                 status="ANSWERED", citations=[], request_id=req_id,
+            )
+
+        if is_clearly_off_topic(question):
+            return AskResult(
+                answer=OFF_TOPIC_REFUSAL_ANSWER,
+                status="OUT_OF_SCOPE",
+                citations=[],
+                request_id=req_id,
             )
 
         # 1. Check for real-time / personal dynamic queries
@@ -141,10 +163,6 @@ class AskUseCases:
                 citations=[],
                 request_id=req_id,
             )
-
-        # ADMIN may ask general questions; do not force unrelated topics through HomeSpace RAG.
-        if audience == "ADMIN" and not any(term in normalized_question for term in PLATFORM_TERMS):
-            return await self._answer_general(question, req_id)
 
         # 2. Strict ACL enforcement on visibility
         # Users only get "public". Only explicit ADMIN role gets "admin" docs.
@@ -170,7 +188,12 @@ class AskUseCases:
         # 5. Check if evidence is sufficient
         if not matching_chunks:
             return AskResult(
-                answer="Mình chưa tìm thấy tài liệu HomeSpace phù hợp với câu hỏi này. Bạn có thể hỏi về cách thuê, cho thuê, hợp đồng hoặc thanh toán; nếu cần thông tin tài khoản cụ thể, hãy liên hệ bộ phận hỗ trợ nhé.",
+                answer=(
+                    "Xin lỗi, mình là trợ lý AI của HomeSpace nên chỉ hỗ trợ các câu hỏi liên quan đến nền tảng "
+                    "(tìm phòng, đặt lịch xem nhà, hợp đồng điện tử, thanh toán và quy trình sử dụng). "
+                    "Hiện mình chưa tìm thấy tài liệu HomeSpace phù hợp với câu hỏi này; "
+                    "bạn có thể hỏi rõ hơn về nhu cầu trên HomeSpace hoặc liên hệ bộ phận hỗ trợ nhé."
+                ),
                 status="NO_EVIDENCE",
                 citations=[],
                 request_id=req_id,

@@ -59,15 +59,15 @@ async def test_greeting_uses_trusted_customer_name_without_retrieval():
 
 
 @pytest.mark.asyncio
-async def test_admin_general_topic_does_not_use_homespace_rag():
+async def test_admin_off_topic_query_stays_within_homespace_scope():
     case, generator, embedder = build_use_case()
 
     result = await case.ask("Bạn biết chủ tịch nước Việt Nam là ai không?", user_role="ADMIN")
 
-    assert result.status == "GENERAL_ANSWER"
+    assert result.status == "NO_EVIDENCE"
     assert result.citations == []
-    assert generator.calls[0][2:] == ("ADMIN", "general")
-    assert not embedder.calls
+    assert not generator.calls
+    assert embedder.calls == ["Bạn biết chủ tịch nước Việt Nam là ai không?"]
 
 
 @pytest.mark.asyncio

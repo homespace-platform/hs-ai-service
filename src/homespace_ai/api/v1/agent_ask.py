@@ -21,6 +21,11 @@ from homespace_ai.core.database import get_db
 from homespace_ai.core.security import UserContext, get_current_user
 from homespace_ai.repositories.conversation_repo import get_conversation_repository
 from homespace_ai.application.conversation_listing_memory import conversation_memory
+from homespace_ai.application.prompt_guard import (
+    OFF_TOPIC_REFUSAL_ANSWER,
+    check_security_guardrail,
+    is_clearly_off_topic,
+)
 from homespace_ai.application.vietnamese_text import fold_text
 
 router = APIRouter(prefix="/agent", tags=["Agent Ask"])
@@ -176,6 +181,31 @@ async def generate_answer(
     use_cases = AskUseCases(session=session, settings=settings, embedder=embedder,
                             generative_client=generative_client)
     request_id = str(uuid.uuid4())
+    security_refusal = check_security_guardrail(question)
+    if security_refusal is not None:
+        return finish(
+            AskResult(
+                answer=security_refusal,
+                status="OUT_OF_SCOPE",
+                citations=[],
+                request_id=request_id,
+            ),
+            question,
+            history,
+            "KNOWLEDGE",
+        )
+    if is_clearly_off_topic(question):
+        return finish(
+            AskResult(
+                answer=OFF_TOPIC_REFUSAL_ANSWER,
+                status="OUT_OF_SCOPE",
+                citations=[],
+                request_id=request_id,
+            ),
+            question,
+            history,
+            "KNOWLEDGE",
+        )
     is_admin = (user.role or "").upper() == "ADMIN" or any(
         authority.upper() in {"ADMIN", "ROLE_ADMIN"} for authority in user.authorities
     )
