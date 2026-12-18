@@ -37,10 +37,30 @@ def lines(state, catalog):
         label = label or GROUP_LABELS.get(nearby.get('group')) or 'tiện ích đã chọn'
         result.append(f"gần {label.lower()} trong {nearby['radiusMeters']/1000:g} km")
     for c in all_constraints:
-        if c['field']=='street':
+        if c['field'] == 'street':
             result.append(f"đường {c['value']}")
+        elif c['field'] == 'minimum_lease_months':
+            months = c['value']
+            op = c['op']
+            if op in {'lte', 'lt'}:
+                result.append(f"thuê tối thiểu không quá {months} tháng")
+            elif op == 'eq':
+                result.append(f"thuê tối thiểu {months} tháng")
+            else:
+                result.append(f"thuê tối thiểu từ {months} tháng")
+        elif c['field'] == 'available_from':
+            raw = str(c['value'])
+            parts = raw.split('-')
+            shown = f"{parts[2]}/{parts[1]}/{parts[0]}" if len(parts) == 3 else raw
+            op = c['op']
+            if op in {'lte', 'lt'}:
+                result.append(f"nhận nhà trước hoặc trong ngày {shown}")
+            elif op == 'eq':
+                result.append(f"nhận nhà ngày {shown}")
+            else:
+                result.append(f"nhận nhà từ ngày {shown}")
         elif c['field'] not in rent_fields | {'category'} and 'max_occupants' not in c['field']:
-            result.append(describe(c,catalog))
+            result.append(describe(c, catalog))
     return list(dict.fromkeys(result))
 
 
