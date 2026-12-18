@@ -509,6 +509,18 @@ def normalize(question: str, args: dict[str, Any], catalog: SearchCatalog, state
     if dates.move_in_by is not None:
         constraints = [c for c in constraints if c["field"] != "available_from"]
         constraints.append({"field": "available_from", "op": "lte", "value": dates.move_in_by.isoformat(), "strength": "hard"})
+    else:
+        # A room available earlier (e.g. Dec 15) is still vacant on later move-in dates (e.g. Dec 18..Jan 18).
+        # Never apply a lower bound (gt/gte) or exact equality on available_from.
+        cleaned_avail = []
+        for c in constraints:
+            if c["field"] == "available_from":
+                if c["op"] in {"gt", "gte"}:
+                    continue
+                if c["op"] == "eq":
+                    c = {**c, "op": "lte"}
+            cleaned_avail.append(c)
+        constraints = cleaned_avail
     if dates.lease_months is not None:
         constraints = [c for c in constraints if c["field"] != "minimum_lease_months"]
         constraints.append({"field": "minimum_lease_months", "op": "lte", "value": str(dates.lease_months), "strength": "hard"})

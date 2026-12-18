@@ -49,6 +49,14 @@ def resolve(question: str, today: date) -> DateNeeds:
         move_in = _month_end(today.year, today.month)
     elif re.search(r"\b(?:vao o|don vao|vao) (?:ngay|lien)\b(?!\s*\d)|\bngay bay gio\b", text):
         move_in = today
+    elif (weeks := re.search(r"\b(?:trong\s+vong\s+|trong\s+)?(\d{1,2})\s+tuan\s+toi\b|\btrong\s+vong\s+(\d{1,2})\s+tuan\b", text)):
+        n_weeks = int(weeks[1] or weeks[2])
+        if 1 <= n_weeks <= 12:
+            move_in = today + timedelta(days=7 * n_weeks)
+    elif (months_ahead := re.search(r"\b(?:trong\s+vong\s+|trong\s+)?(\d{1,2})\s+thang\s+toi\b|\btrong\s+vong\s+(\d{1,2})\s+thang\b", text)):
+        n_months = int(months_ahead[1] or months_ahead[2])
+        if 1 <= n_months <= 12:
+            move_in = today + timedelta(days=30 * n_months)
     else:
         explicit = re.search(r"\bngay (\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b|\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))\b", text)
         if explicit:

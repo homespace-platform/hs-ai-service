@@ -169,3 +169,37 @@ def test_occupants_counts_speaker_plus_friends():
     assert occupants("em và 1 người bạn muốn thuê phòng") == 2
     assert occupants("nhóm mình có 3 người") == 3
     assert occupants("tôi với 3 người bạn, tổng cộng là 4 người") == 4
+
+
+def test_move_in_within_one_month_only_uses_upper_bound_never_excludes_earlier_available_rooms():
+    from homespace_ai.application import renter_dates
+
+    today = date(2026, 12, 18)
+    assert renter_dates.resolve("1 tháng tới", today).move_in_by == date(2027, 1, 17)
+    assert renter_dates.resolve("Trong vòng 1 tuần tới", today).move_in_by == date(2026, 12, 25)
+
+    catalog = SearchCatalog(
+        {
+            "version": 2,
+            "fields": [
+                {"code": "available_from", "kind": "DATE", "operators": ["lte", "gte", "eq"], "categories": [], "label": "Ngày có thể dọn vào"}
+            ],
+            "sorts": ["newest"],
+            "nearbyKinds": [],
+        }
+    )
+    update = normalize(
+        "1 tháng tới",
+        {
+            "constraints": [
+                {"field": "available_from", "op": "gte", "value": "2026-12-18", "strength": "hard"},
+                {"field": "available_from", "op": "lte", "value": "2027-01-18", "strength": "hard"},
+            ]
+        },
+        catalog,
+        None,
+        today,
+    )
+    assert update["constraints"] == [
+        {"field": "available_from", "op": "lte", "value": "2027-01-17", "strength": "hard"}
+    ]
