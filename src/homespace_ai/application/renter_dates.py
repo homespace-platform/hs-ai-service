@@ -70,6 +70,10 @@ def resolve(question: str, today: date) -> DateNeeds:
                 ambiguous = "DATE"
         elif re.search(r"\b(?:thang sau|tuan sau|sau tet|dau nam sau)\b", text) and re.search(r"\b(?:vao|don|o|nhan phong|chuyen)\b", text):
             ambiguous = "DATE"
-    lease = re.search(r"\bthue (?:trong |khoang )?(\d{1,2}) thang\b|\bhop dong (\d{1,2}) thang\b", text)
+    lease = re.search(
+        r"\b(?:thue|thuc tap|o|lam viec|cong tac)\s+(?:trong\s+|khoang\s+|tam\s+)?(\d{1,2})\s+thang\b|"
+        r"\bhop dong\s+(?:toi thieu\s+|khoang\s+)?(\d{1,2})\s+thang\b",
+        text,
+    )
     months = int(lease[1] or lease[2]) if lease else None
     return DateNeeds(move_in, months if months and 1 <= months <= 60 else None, ambiguous)

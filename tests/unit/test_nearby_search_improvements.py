@@ -203,3 +203,21 @@ def test_move_in_within_one_month_only_uses_upper_bound_never_excludes_earlier_a
     assert update["constraints"] == [
         {"field": "available_from", "op": "lte", "value": "2027-01-17", "strength": "hard"}
     ]
+
+
+def test_internship_lease_months_parsed_and_table_shows_minimum_lease_months():
+    from homespace_ai.application import renter_dates
+    from homespace_ai.application.listing_table import listing_table
+
+    parsed = renter_dates.resolve("tôi sắp đi thực tập khoảng 3 tháng ở phường hạnh thông nên cần tìm nhà cho thuê ít tháng", date(2026, 12, 18))
+    assert parsed.lease_months == 3
+
+    sample = {
+        "id": "11111111-1111-1111-1111-111111111111",
+        "title": "Phòng trọ ngắn hạn",
+        "category": "ROOM",
+        "pricing": {"amount": 4000000, "currency": "VND", "unit": "ROOM_MONTH", "minimumLeaseMonths": 3},
+        "areaSqm": 25,
+    }
+    md = listing_table([sample], [sample["id"]], set())
+    assert "| Thuê tối thiểu | 3 tháng |" in md

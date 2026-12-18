@@ -188,7 +188,11 @@ def _key_rows(listings: list[dict[str, Any]], distances: dict[str, int]) -> list
     if distances:
         getters.append(("Cách địa điểm đã chọn", lambda item: f"{distances[item['id']]:,} m".replace(",", ".")
                          if item["id"] in distances else UNKNOWN))
-    getters += [("Có thể nhận", _available), ("Tối đa", _occupants)]
+    getters += [
+        ("Có thể nhận", _available),
+        ("Thuê tối thiểu", lambda item: _count((item.get("pricing") or {}).get("minimumLeaseMonths"), "tháng")),
+        ("Tối đa", _occupants),
+    ]
     rooms, homes = {"ROOM"}, {"APARTMENT", "HOUSE"}
     detail = lambda name, labels: lambda item: labels.get(_detail(item).get(name), UNKNOWN)
     if categories & homes:
