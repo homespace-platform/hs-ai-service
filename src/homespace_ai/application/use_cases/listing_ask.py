@@ -872,8 +872,23 @@ class ListingAsk:
                         answer.listing_context["mainRecommendation"] = {"listingId": main["listingId"],
                             "fields": [reason["field"] for reason in main["reasons"]]}
                 elif advice and value_advice.preferred_monthly_rent(criteria) is not None:
-                    ref_noun = "bảng trên" if "| Tiêu chí |" in answer.answer else "danh sách trên"
-                    answer.answer += f"\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; {ref_noun} vẫn cho thấy giá từng tin để bạn cân nhắc."
+                    preferred = value_advice.preferred_monthly_rent(criteria)
+                    closest = next(
+                        (
+                            item for item in displayed
+                            if (rent := self._listing_rent(item)) is not None
+                            and preferred is not None
+                            and abs(rent - preferred) <= max(Decimal("1000000"), preferred * Decimal("0.20"))
+                        ),
+                        None,
+                    )
+                    if closest is not None:
+                        preference_note = value_advice.rent_preference_note(closest, criteria)
+                        if preference_note:
+                            answer.answer += "\n\n" + preference_note
+                    else:
+                        ref_noun = "bảng trên" if "| Tiêu chí |" in answer.answer else "danh sách trên"
+                        answer.answer += f"\n\nMình chưa có lựa chọn đủ thuyết phục để đề xuất so với mức thuê bạn dự kiến; {ref_noun} vẫn cho thấy giá từng tin để bạn cân nhắc."
                 if suggestion:
                     answer.answer += "\n\n" + value_advice.render(suggestion, displayed, boundary)
                     persist = rs.record_boundary(persist, suggestion["listingId"])
