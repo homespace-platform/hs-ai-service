@@ -159,3 +159,13 @@ async def test_empty_target_search_explicitly_suggests_other_categories_when_req
     assert "Hiện chưa có Căn hộ gần Đại Học Công Nghiệp Thành Phố Hồ Chí Minh" in ref_block
     assert "các loại hình khác (Nhà nguyên căn)" in ref_block
     assert "đổi sang tìm **Nhà nguyên căn**" in ref_block
+
+
+def test_occupants_counts_speaker_plus_friends():
+    from homespace_ai.application.renter_criteria import occupants
+
+    assert occupants("tôi là sinh viên cần thuê nhà với 3 người bạn ở gần trường đại học công nghiệp tphcm") == 4
+    assert occupants("mình ở cùng 2 bạn") == 3
+    assert occupants("em và 1 người bạn muốn thuê phòng") == 2
+    assert occupants("nhóm mình có 3 người") == 3
+    assert occupants("tôi với 3 người bạn, tổng cộng là 4 người") == 4

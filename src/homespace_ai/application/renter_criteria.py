@@ -195,6 +195,15 @@ def occupants(question: str, current: int | None = None) -> int | None:
         count = int(added[1]) if added[1].isdigit() else NUM_WORDS[added[1]]
         return current + count if 1 <= current + count <= 20 else None
     else:
+        with_others = re.search(
+            r"\b(?:toi|minh|em)\b.{0,45}\b(?:voi|cung voi|cung|va)\s+"
+            + numbers
+            + r"\s*(?:nguoi\s+)?(?:ban|nguoi khac|dua ban|em|anh|chi)\b",
+            text,
+        )
+        if with_others:
+            count = int(with_others[1]) if with_others[1].isdigit() else NUM_WORDS[with_others[1]]
+            return count + 1 if 1 <= count + 1 <= 20 else None
         match = re.search(r"\b(?:o|cho|nhom|gom|cung|danh cho|phong)\s+" + numbers + r"\s*(?:nguoi|minh|ban|dua)\b", text)
     if not match:
         match = re.search(r"\b(\d{1,2}|" + "|".join(NUM_WORDS) + r")\s*(?:nguoi o|nguoi\b|dua\b)", text)
